@@ -1073,6 +1073,18 @@ limits, `min_leaf_version` grammar, artifact completeness, HTTPS rules — is
 shared with the ordinary Pak Rat package rules and enforced by the generator
 and publication validator.
 
+### Platform ids for xylem builds
+
+A package whose `platform` is `<board>-xylem` (for example `mlp1-xylem`) is
+for Leaf's own OS (xylem) on that board; `<board>` alone stays the package for
+stock firmware. This holds in both lanes. Clients select a package by exact
+platform, so a stock client never selects a `-xylem` package.
+
+An app or content pak may not list both `<board>` and `<board>-xylem`. The
+stock and xylem builds of a pak ship under separate ids, so neither can update
+an install into the other. The publication validator refuses an entry that
+lists both.
+
 ### Why a new lane and not `kind` on `apps[]`
 
 Every package in `apps[]` needs an ungated **safe floor**, and the generator
