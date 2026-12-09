@@ -176,9 +176,8 @@ frontend and `ENTRY status` from its own `status`.
 
 Before each start the OS has its compositor running: Weston, with the kiosk
 shell, at the refresh rate [`xylem-display`](#refresh-rate-xylem-display)
-gives it. Its socket is `/run/xylem/xdg/wayland-1`. The OS doesn't set
-`XDG_RUNTIME_DIR` or `WAYLAND_DISPLAY` for the frontend; the frontend sets them
-to that directory and `wayland-1`.
+gives it. Its socket is `/run/xylem/xdg/wayland-1`, and the OS hands the
+frontend its place in `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY`.
 
 The OS starts the frontend when all of these hold:
 
@@ -230,9 +229,16 @@ What the OS sets when it starts the entry:
 | `HOME` | `/root` | always |
 | `LEAF_XYLEM_READY_FILE` | a file under `/run` the frontend creates once its launcher is up | always |
 | `LEAF_XYLEM_USB_STORAGE_MARK` | the [USB storage mark](#usb-storage-mode)'s path | `/data` is mounted |
+| `XDG_RUNTIME_DIR` | `/run/xylem/xdg`, the compositor's directory | always |
+| `WAYLAND_DISPLAY` | `wayland-1`, the compositor's socket in it | always |
+
+The frontend **must** take the compositor from `XDG_RUNTIME_DIR` and
+`WAYLAND_DISPLAY` and pass them on to the programs it starts. It **may** fall
+back to its own default only when they're unset, which is the case on beta 1
+images (see [Older names](#older-names)).
 
 The rest of the environment is init's. Everything else the frontend needs (its
-paths, its display variables) it sets itself.
+paths, its other display variables) it sets itself.
 
 ## USB storage mode
 
@@ -444,7 +450,7 @@ new name first and the older one when the new one is missing.
 | `XYLEM_SPLASH_TURN` | `GG_SPLASH_TURN` |
 | `XYLEM_CABLE` | none: 61 on the Miniloong Pocket 1, 60 on the RG DS Plus |
 | `XYLEM_USB_PORT` | none |
-| `/run/xylem/xdg/wayland-1` (the compositor's socket) | `/run/gg/xdg/wayland-1` |
+| `/run/xylem/xdg/wayland-1` (the compositor's socket) | `/run/gg/xdg/wayland-1`, and `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY` unset |
 
 The commands (`xylem-radio`, `xylem-display`, `xylem-ssh`), the setup file,
 the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
