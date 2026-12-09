@@ -34,7 +34,7 @@ Stdlib-only Python. No install step.
 | `SVC-1` | the `service` block a service pak declares | `contracts/leaf-services/README.md` |
 | `CTL-1`, `LIFE-1`, `PATH-2`, `PKG-1`, `TXN-1` | control IPC, game coordination, source paths, packaging, transactions | as above |
 | `standalone-ra-account-v1` | the RetroAchievements account snapshot the launcher hands to an authorized standalone emulator | [`docs/standalone-ra-account.md`](docs/standalone-ra-account.md) |
-| `XYLEM-OS-1` | what the xylem OS gives its frontend: mount points, the board file, os-release, the start script, the setup file, and the radio, display, SSH and screen-reading commands (a skeleton, not frozen) | [`docs/xylem-os.md`](docs/xylem-os.md) |
+| `XYLEM-OS-1` | what the xylem OS gives its frontend: mount points, the board file, os-release, the start script, the setup file, and the radio, display, SSH and screen-reading commands (a skeleton; freezes at beta 2) | [`docs/xylem-os.md`](docs/xylem-os.md) |
 
 ```text
 contracts/

@@ -15,7 +15,7 @@ Anbernic RG DS Plus.
 This is a **skeleton**. It writes down what xylem already promises a frontend,
 as the code does it today, and promises nothing new. It grows with a
 companion change here whenever xylem changes one of these interfaces, and it
-isn't frozen yet (see [Change procedure](#change-procedure)).
+freezes at beta 2 (see [Change procedure](#change-procedure)).
 
 The machine-checkable half is
 [`../contracts/xylem-os/fixtures.json`](../contracts/xylem-os/fixtures.json),
@@ -176,9 +176,9 @@ frontend and `ENTRY status` from its own `status`.
 
 Before each start the OS has its compositor running: Weston, with the kiosk
 shell, at the refresh rate [`xylem-display`](#refresh-rate-xylem-display)
-gives it. Its socket is `/run/gg/xdg/wayland-1` today. The OS doesn't set
+gives it. Its socket is `/run/xylem/xdg/wayland-1`. The OS doesn't set
 `XDG_RUNTIME_DIR` or `WAYLAND_DISPLAY` for the frontend; the frontend sets them
-to that path. The socket's xylem name isn't settled.
+to that directory and `wayland-1`.
 
 The OS starts the frontend when all of these hold:
 
@@ -444,6 +444,7 @@ new name first and the older one when the new one is missing.
 | `XYLEM_SPLASH_TURN` | `GG_SPLASH_TURN` |
 | `XYLEM_CABLE` | none: 61 on the Miniloong Pocket 1, 60 on the RG DS Plus |
 | `XYLEM_USB_PORT` | none |
+| `/run/xylem/xdg/wayland-1` (the compositor's socket) | `/run/gg/xdg/wayland-1` |
 
 The commands (`xylem-radio`, `xylem-display`, `xylem-ssh`), the setup file,
 the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
@@ -458,7 +459,8 @@ added here before xylem's release relies on it.
 
 ## Change procedure
 
-`xylem-os-1` is a skeleton and isn't frozen. Until it is:
+`xylem-os-1` is a skeleton. It freezes when beta 2, the first release built
+from xylem's own tree, ships. Until then:
 
 1. Change this file first.
 2. Update `fixtures.json` and, if a rule changed, its reader in
