@@ -15,6 +15,7 @@ cd leaf-contracts
 python3 contracts/leaf-content/scripts/validate_fixtures.py
 python3 contracts/leaf-services/scripts/validate_fixtures.py
 python3 contracts/leaf-themes/scripts/validate_fixtures.py
+python3 contracts/xylem-os/scripts/validate_fixtures.py
 ```
 
 Stdlib-only Python. No install step.
@@ -33,17 +34,20 @@ Stdlib-only Python. No install step.
 | `SVC-1` | the `service` block a service pak declares | `contracts/leaf-services/README.md` |
 | `CTL-1`, `LIFE-1`, `PATH-2`, `PKG-1`, `TXN-1` | control IPC, game coordination, source paths, packaging, transactions | as above |
 | `standalone-ra-account-v1` | the RetroAchievements account snapshot the launcher hands to an authorized standalone emulator | [`docs/standalone-ra-account.md`](docs/standalone-ra-account.md) |
+| `XYLEM-OS-1` | what the xylem OS gives its frontend: mount points, the board file, os-release, the start script, the setup file, and the radio, display, SSH and screen-reading commands (a skeleton, not frozen) | [`docs/xylem-os.md`](docs/xylem-os.md) |
 
 ```text
 contracts/
   leaf-content/     CONTENT-1 / CAT-1 / STORE-CONTENT-1 schemas, fixtures, reference models
   leaf-services/    SVC-1 and friends; also hosts minischema.py, shared by all three
   leaf-themes/      THEME-1 schema, fixture archives, reference validator
+  xylem-os/         XYLEM-OS-1 fixtures and reference readers
 docs/
   content-paks.md   normative field-by-field text for the content-pak contracts
   leaf-retroarch-frontend.md  normative text for LEAF-RA-1, pak-supplied RetroArch frontends
   themes.md         normative field-by-field text for the theme package
   standalone-ra-account.md  normative text for the standalone RA account handoff
+  xylem-os.md       normative text for XYLEM-OS-1, what the xylem OS gives its frontend
 ```
 
 `contracts/leaf-services/scripts/minischema.py` is the small JSON-Schema
