@@ -514,8 +514,11 @@ flashed again with beta 1.1 or later.
 - The OS writes the root image to the slot not in use, reads it back and
   compares it, and puts the kernel and device tree on the boot partition under
   that slot's name. Then it marks that slot for one trial and restarts.
-- The new root confirms itself once the OS is healthy (its libraries load),
-  not once a frontend is. A trial that
+- The new root confirms itself once the OS is healthy, not once a frontend
+  is: the modules for the kernel it booted are there
+  (`/lib/modules/RELEASE`, RELEASE as `uname -r` gives it), and its
+  libraries load. So the root image and the `kernel` member come from the
+  same build, or the update rolls back. A trial that
   doesn't confirm (a panic, a hang switched off, a root that isn't healthy)
   boots the old slot next time, and the file is then in the history as rolled
   back.
