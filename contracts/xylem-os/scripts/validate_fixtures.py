@@ -3,7 +3,8 @@
 
 The readers are what a frontend does with the files and answers the OS gives
 it: the board file, os-release, the setup file, root's keys file, and the
-answers of xylem-radio, xylem-ssh, xylem-display and kmsgrab. The normative
+answers of xylem-radio, xylem-ssh, xylem-display, kmsgrab and
+xylem-update status, and the update file's manifest. The normative
 text is docs/xylem-os.md; if it and a reader disagree, the page wins.
 
 Each section of fixtures.json declares its rejection reasons. Every declared
@@ -15,6 +16,7 @@ fixture is printed and the exit code is 1. Stdlib only.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -261,6 +263,79 @@ def read_kmsgrab(case: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# The update file's manifest, checked as a unit would: `unit` is the unit's
+# board, chain, running version and build, the size of its slot not in use,
+# and its history (manifest SHA-256s it had before).
+
+UPDATE_MEMBERS = ("root.ext4.gz", "kernel", "devicetree", "boot.scr")
+VERSION = re.compile(r"[0-9]+(\.[0-9]+)*")
+
+
+def version_cmp(a: str, b: str) -> int:
+    x = [int(n) for n in a.split(".")]
+    y = [int(n) for n in b.split(".")]
+    n = max(len(x), len(y))
+    x += [0] * (n - len(x))
+    y += [0] * (n - len(y))
+    return (x > y) - (x < y)
+
+
+def read_manifest(case: dict) -> dict:
+    data = case["text"].encode("ascii")
+    if len(data) > 8192:
+        raise Rejected("not-an-update")
+    unit = case["unit"]
+    lines = data.decode("ascii").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    if not lines or not lines[0].startswith("xylem-update "):
+        raise Rejected("not-an-update")
+    if lines[0] != "xylem-update 1":
+        raise Rejected("unknown-format")
+    fields: dict[str, str] = {}
+    members: dict[str, list[str]] = {}
+    for line in lines[1:]:
+        name, _, value = line.partition(" ")
+        if name == "member":
+            members.setdefault(value.split(" ")[0], []).append(value)
+        else:
+            fields[name] = value
+    if fields.get("board") != unit["board"]:
+        raise Rejected("wrong-board")
+    if fields.get("chain") != unit["chain"]:
+        raise Rejected("wrong-chain")
+    version = fields.get("version", "")
+    if not VERSION.fullmatch(version):
+        raise Rejected("bad-version")
+    order = version_cmp(version, unit["version"])
+    if order < 0 or (order == 0 and fields.get("build") == unit["build"]):
+        raise Rejected("not-newer")
+    manifest_id = hashlib.sha256(data).hexdigest()
+    if manifest_id in unit.get("history", []):
+        raise Rejected("in-history")
+    slot, root = fields.get("slot_size", ""), fields.get("root_size", "")
+    if not (slot.isdigit() and root.isdigit() and int(slot) == unit["slot_size"] and int(root) <= int(slot)):
+        raise Rejected("wrong-slot-size")
+    sizes = {}
+    for m in UPDATE_MEMBERS:
+        lines_for = members.get(m, [])
+        if len(lines_for) != 1 or not re.fullmatch(rf"{re.escape(m)} [0-9]+ [0-9a-f]{{64}}", lines_for[0]):
+            raise Rejected("bad-member")
+        sizes[m] = int(lines_for[0].split(" ")[1])
+    return {"id": manifest_id, "version": version, "name": fields.get("name"), "sizes": sizes}
+
+
+STATUS_LINE = re.compile(r"slot (a|b|none) \(([a-z]+)\), version (\S+) \((\S+)\)")
+
+
+def read_update_status(text: str) -> dict:
+    m = STATUS_LINE.fullmatch(text_lines(text)[0])
+    if not m:
+        raise Rejected("bad-status-line")
+    return {"slot": m.group(1), "chain": m.group(2), "version": m.group(3), "build": m.group(4)}
+
+
+# ---------------------------------------------------------------------------
 
 READERS = {
     "board-file": lambda c: read_board(c["text"]),
@@ -271,6 +346,8 @@ READERS = {
     "ssh-info": lambda c: read_ssh_info(c["text"]),
     "display-info": lambda c: read_display_info(c["text"]),
     "kmsgrab": read_kmsgrab,
+    "update-manifest": read_manifest,
+    "update-status": lambda c: read_update_status(c["text"]),
 }
 
 

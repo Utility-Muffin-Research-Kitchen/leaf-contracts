@@ -50,7 +50,7 @@ pull request groups:
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
 | `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
-| the update file | [The update file](#the-update-file) | the updater (format not settled) |
+| the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 
 ## Conventions
 
@@ -417,23 +417,147 @@ treats it as a failure.
 
 ## The update file
 
-**Not settled.** The OS will take updates as a file on the LEAF drive, and its
-name and format are written here before any image that applies one ships. What
-is fixed so far:
+An update file replaces the OS: the root, the kernel, the device tree and the
+boot script. It never changes the boot loader, the partition table, the data
+partition or the LEAF drive. This is format 1, which beta 1.1 is the first
+image to apply.
 
-- It is one file on the LEAF drive, made by xylem's build beside the card
-  image.
-- A plain tar, not signed: a manifest first (format, board, boot chain,
-  version, build, slot size, a SHA-256 for each member), then the root image,
-  the kernel, the device tree and the boot script.
-- The OS applies it early in a boot, before any frontend starts, and only when
-  it is for this board and boot chain, newer than the running version, and not
-  one this unit has already had. It refuses a format number it doesn't know.
-- It writes the root slot not in use, then tries the new one once, and goes
-  back to the old one if the new one doesn't come up. The boot loader is never
-  changed by an update.
-- A frontend may later fetch the file and put it on the LEAF drive. Applying it
-  stays the OS's.
+### Name and place
+
+- The OS looks for update files at the top of the LEAF drive: files whose
+  name ends in `.xup`, in any case. Files in folders are not looked at.
+- xylem's build names one `xylem-BOARD-CHAIN-VERSION.xup`, for instance
+  `xylem-mlp1-rkuboot-0.1.2.xup`. The name is for people: only the manifest
+  decides what the file is for.
+- Once the OS has written a file to the card, it deletes it. A file it
+  refuses gets `.refused` added to its name, so it isn't looked at again, and
+  the reason goes into `xylem.log` on the LEAF drive.
+
+### The container
+
+A tar archive in the POSIX ustar format, not compressed as a whole and not
+signed. It holds five regular files, no folders, with exactly these names, in
+this order:
+
+| # | Member | What it holds |
+| --- | --- | --- |
+| 1 | `manifest` | the manifest, below |
+| 2 | `root.ext4.gz` | the root file system image, gzip-compressed |
+| 3 | `kernel` | the kernel as the chain's boot script loads it: LZ4 on the mainline chain, gzip on rkuboot |
+| 4 | `devicetree` | the board's device tree blob |
+| 5 | `boot.scr` | the chain's boot script, as a U-Boot legacy script image |
+
+### The manifest
+
+ASCII text with LF line ends, at most 8 KiB. The first line is the format:
+`xylem-update 1`. Every other line is a field's name, one space, and its
+value.
+
+| Field | Value |
+| --- | --- |
+| `board` | the board it is for, as `XYLEM_BOARD`: `mlp1`, `rgdsplus` |
+| `chain` | the boot chain it is for: `mainline`, `rkuboot` |
+| `version` | numbers joined by dots, such as `0.1.2`; compared number by number, a missing number counting as 0 |
+| `build` | what it was built from (a commit), no spaces |
+| `name` | optional: the release's name for people, such as `beta 1.1` |
+| `slot_size` | the root slot it is made for, in bytes (1 GiB: `1073741824`) |
+| `root_size` | the root image unpacked, in bytes, no more than `slot_size` |
+| `root_sha256` | the SHA-256 of the root image unpacked, in lowercase hex |
+| `member` | `member NAME BYTES SHA256`: exactly one line for each of the four members after the manifest, its size in bytes and its SHA-256 in lowercase hex, as stored in the tar |
+
+The OS ignores a field it doesn't know, so a later build may add one without
+a new format number. Anything that changes how a file is applied takes a new
+format number, which a unit that doesn't know it refuses.
+
+A file is known by the SHA-256 of its manifest, which names every member's
+hash. That is what the unit's history records.
+
+Versions so far: beta 1 is `0.1`, beta 1.1 `0.1.1`, beta 2 `0.2`, and a first
+stable release `1.0`.
+
+### What the OS checks
+
+Before it writes anything, in this order. The first check that fails refuses
+the file, for the reason in the fixtures:
+
+| # | Check | Reason |
+| --- | --- | --- |
+| 1 | the first line starts `xylem-update ` | `not-an-update` |
+| 1 | the rest of it is `1` | `unknown-format` |
+| 2 | `board` is this unit's board | `wrong-board` |
+| 2 | `chain` is this card's boot chain | `wrong-chain` |
+| 3 | `version` is numbers joined by dots | `bad-version` |
+| 3 | `version` is newer than the running one, or the same with another `build` | `not-newer` |
+| 4 | the file isn't in the unit's history: applied, rolled back or given up on before | `in-history` |
+| 5 | `slot_size` is the size of the slot not in use, and `root_size` is no more than it | `wrong-slot-size` |
+| 6 | the manifest has one well-formed `member` line for each member | `bad-member` |
+| 6 | the tar holds the five members in order, each the size and SHA-256 its `member` line says, and `boot.scr` is a U-Boot script image | |
+
+The last check reads the tar itself and has no fixture.
+
+The OS leaves a file on the LEAF drive, neither applied nor refused, while an
+earlier update is on trial, and on a card that has no second root slot. A
+card flashed before beta 1.1 has none: it takes updates only once it is
+flashed again with beta 1.1 or later.
+
+### How it is applied
+
+- The OS writes the root image to the slot not in use, reads it back and
+  compares it, and puts the kernel and device tree on the boot partition under
+  that slot's name. Then it marks that slot for one trial and restarts.
+- The new root confirms itself once the OS is healthy (its libraries load),
+  not once a frontend is. A trial that
+  doesn't confirm (a panic, a hang switched off, a root that isn't healthy)
+  boots the old slot next time, and the file is then in the history as rolled
+  back.
+- The file's boot script replaces the card's own when the new root confirms,
+  never before: the trial runs under the boot script the card already had. The
+  card's fallback boot script is never replaced.
+- A power cut at any point leaves a card that boots the confirmed slot.
+
+### The frontend's side
+
+A frontend may offer updates. It doesn't apply one itself: it puts the file on
+the LEAF drive and restarts the unit.
+
+1. It takes the board from `XYLEM_BOARD` and the boot chain from
+   `xylem-update status`, below, and picks the file named for both:
+   `xylem-BOARD-CHAIN-VERSION.xup`.
+2. It writes the file at the top of the LEAF drive under a name that doesn't
+   end in `.xup`, makes it durable, then renames it to its `.xup` name, so a
+   power cut never leaves half a file under a name the OS reads.
+3. It restarts the unit. The OS checks and applies the file at the next start,
+   before the frontend starts.
+
+After the restart, the running version in `xylem-update status` says whether
+the update was taken. A frontend **must not** write the root slots, the boot
+partition or the updater's state on `/data`.
+
+Without `/usr/sbin/xylem-update`, or when `status` says slot `none`, the
+image takes no update files.
+
+### `xylem-update`
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `xylem-update status` | | lines for people, the first of them for a frontend too; exit 0 |
+| `xylem-update boot` | init's, after the storage is mounted and before the frontend starts: applies an update file, or confirms a trial | |
+
+`status`'s first line:
+
+```text
+slot SLOT (CHAIN), version VERSION (BUILD)
+```
+
+| Part | Value |
+| --- | --- |
+| SLOT | `a` or `b`, the root slot running; `none` on a card with no slots, which takes no update files |
+| CHAIN | the card's boot chain: `mainline` or `rkuboot` |
+| VERSION | the running version, as the manifest writes one; `none` when the image has none |
+| BUILD | what the running OS was built from; `?` when the image doesn't say |
+
+A first line of another shape is the OS's bug (`bad-status-line`). The lines
+after it are for people: a frontend **must not** parse them.
 
 ## Older names
 

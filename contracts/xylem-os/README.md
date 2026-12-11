@@ -7,7 +7,8 @@ system gives the frontend it starts (Leaf). The normative text is
 ```text
 xylem-os/
 ├── fixtures.json                hand-authored: board files, os-release, the setup
-│                                file, root's keys file, and the commands' answers
+│                                file, root's keys file, the update file's
+│                                manifest, and the commands' answers
 └── scripts/validate_fixtures.py the reference readers, and the check that runs them
 ```
 
