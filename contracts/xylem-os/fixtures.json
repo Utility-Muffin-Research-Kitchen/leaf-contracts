@@ -139,7 +139,7 @@
       ]
     },
     "setup-file": {
-      "$comment": "xylem-setup.txt at the top of the LEAF drive. `skipped` lists the lines the OS skips, by reason, in order.",
+      "$comment": "xylem-setup.txt at the top of the LEAF drive, on a board whose XYLEM_CABLE is `own_cable`. `skipped` lists the lines the OS skips, by reason, in order.",
       "reasons": [
         "not-key-value",
         "bad-hostname",
@@ -150,6 +150,7 @@
       "cases": [
         {
           "name": "all-three",
+          "own_cable": "61",
           "text": "# my unit\nhostname=pocket-2\nssh=on\ncable=63\n",
           "expect": {
             "hostname": "pocket-2",
@@ -159,7 +160,20 @@
           }
         },
         {
+          "name": "own-cable-on-rg-ds-plus",
+          "own_cable": "60",
+          "note": "On an RG DS Plus (60) its own number is accepted and the Miniloong Pocket 1's 61 refused.",
+          "text": "cable=61\ncable=60\n",
+          "expect": {
+            "cable": 60,
+            "skipped": [
+              "reserved-cable"
+            ]
+          }
+        },
+        {
           "name": "windows-notepad",
+          "own_cable": "61",
           "note": "A byte-order mark, Windows line ends, spaces around the keys and values, and keys in capitals.",
           "text": "﻿HostName = Den-Unit\r\n  SSH = Yes  \r\n",
           "expect": {
@@ -171,6 +185,7 @@
         },
         {
           "name": "unknown-key-ignored",
+          "own_cable": "61",
           "text": "theme=dark\nssh=0\n",
           "expect": {
             "hostname": null,
@@ -180,6 +195,7 @@
         },
         {
           "name": "last-usable-wins",
+          "own_cable": "61",
           "note": "A later unusable line doesn't undo an earlier usable one.",
           "text": "hostname=first\nhostname=second\nhostname=-bad-\n",
           "expect": {
@@ -191,6 +207,7 @@
         },
         {
           "name": "no-equals",
+          "own_cable": "61",
           "text": "ssh on\nhostname=ok\n",
           "expect": {
             "hostname": "ok",
@@ -202,6 +219,7 @@
         },
         {
           "name": "hostname-too-long",
+          "own_cable": "61",
           "text": "hostname=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
           "expect": {
             "hostname": null,
@@ -212,6 +230,7 @@
         },
         {
           "name": "ssh-maybe",
+          "own_cable": "61",
           "text": "ssh=maybe\n",
           "expect": {
             "ssh": null,
@@ -222,6 +241,7 @@
         },
         {
           "name": "cable-text",
+          "own_cable": "61",
           "text": "cable=sixty-one\ncable=100\n",
           "expect": {
             "cable": null,
@@ -233,6 +253,7 @@
         },
         {
           "name": "cable-of-another-board",
+          "own_cable": "61",
           "text": "cable=60\ncable=62\n",
           "expect": {
             "cable": null,
@@ -240,7 +261,8 @@
               "reserved-cable",
               "reserved-cable"
             ]
-          }
+          },
+          "note": "On a Miniloong Pocket 1 (61): the RG DS Plus's 60 and the RG DS's 62 are refused."
         }
       ]
     },

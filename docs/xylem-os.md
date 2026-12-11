@@ -144,7 +144,7 @@ that is missing.
 | `ID` | `xylem`: what tells xylem from another OS |
 | `ID_LIKE` | `buildroot` |
 | `VERSION` | the version and the commit it was built from: `"beta1 (b73b9a7)"` |
-| `VERSION_ID` | the version alone (`dev` on a development build) |
+| `VERSION_ID` | the version alone; `dev` when the build names no version |
 | `BUILD_ID` | the commit |
 | `PRETTY_NAME` | a name for people, starting `xylem` |
 | `VARIANT_ID` | the board's id, as `XYLEM_BOARD` |
@@ -284,7 +284,7 @@ twice, the last usable line wins.
 | --- | --- | --- |
 | `hostname` | letters, digits and `-`, 1 to 63, not starting or ending with `-` | names the unit, from this start on |
 | `ssh` | `on`, `yes`, `1`, `off`, `no` or `0`, any case | turns SSH on or off (`xylem-ssh on` or `off`) |
-| `cable` | `61`, or `63` to `99` | the cable network's number, at once: the computer sees the cable unplugged and plugged back in |
+| `cable` | the board's own `XYLEM_CABLE`, or `63` to `99` | the cable network's number, at once: the computer sees the cable unplugged and plugged back in |
 
 A line the OS can't use is skipped and logged, and the rest of the file is
 applied. The reasons, in the fixtures:
@@ -294,8 +294,8 @@ applied. The reasons, in the fixtures:
 | `not-key-value` | a line that isn't empty, a comment, or `key=value` |
 | `bad-hostname` | `hostname` that breaks its rule |
 | `bad-ssh` | `ssh` that is none of its values |
-| `bad-cable` | `cable` that is none of its values, and not 60 or 62 |
-| `reserved-cable` | `cable=60` or `cable=62`, which other boards use |
+| `bad-cable` | `cable` that is none of its values, and not 60, 61 or 62 |
+| `reserved-cable` | `cable=60`, `61` or `62` when it isn't the board's own `XYLEM_CABLE`: those are the numbers the boards start with (60 the RG DS Plus, 61 the Miniloong Pocket 1, 62 the RG DS) |
 
 ### `authorized_keys`
 

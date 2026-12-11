@@ -151,7 +151,11 @@ def read_os_release(text: str) -> dict:
 HOSTNAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
 
-def read_setup(text: str) -> dict:
+BOARD_CABLES = ("60", "61", "62")
+
+
+def read_setup(text: str, own_cable: str) -> dict:
+    """`own_cable` is the board's XYLEM_CABLE."""
     out: dict = {"hostname": None, "ssh": None, "cable": None, "skipped": []}
     for line in text_lines(text):
         line = line.strip()
@@ -177,9 +181,9 @@ def read_setup(text: str) -> dict:
             else:
                 out["skipped"].append("bad-ssh")
         elif key == "cable":
-            if re.fullmatch(r"61|6[3-9]|[7-9][0-9]", value):
+            if value == own_cable or re.fullmatch(r"6[3-9]|[7-9][0-9]", value):
                 out["cable"] = int(value)
-            elif value in ("60", "62"):
+            elif value in BOARD_CABLES:
                 out["skipped"].append("reserved-cable")
             else:
                 out["skipped"].append("bad-cable")
@@ -261,7 +265,7 @@ def read_kmsgrab(case: dict) -> dict:
 READERS = {
     "board-file": lambda c: read_board(c["text"]),
     "os-release": lambda c: read_os_release(c["text"]),
-    "setup-file": lambda c: read_setup(c["text"]),
+    "setup-file": lambda c: read_setup(c["text"], c["own_cable"]),
     "authorized-keys": lambda c: read_keys(c["text"]),
     "radio-status": lambda c: read_radio_status(c["text"]),
     "ssh-info": lambda c: read_ssh_info(c["text"]),
