@@ -15,7 +15,8 @@ Anbernic RG DS Plus.
 This is a **skeleton**. It writes down what xylem already promises a frontend,
 as the code does it today, and promises nothing new. It grows with a
 companion change here whenever xylem changes one of these interfaces, and it
-freezes at beta 2 (see [Change procedure](#change-procedure)).
+freezes at beta 2, and the update file's format at beta 1.1 (see
+[Change procedure](#change-procedure)).
 
 The machine-checkable half is
 [`../contracts/xylem-os/fixtures.json`](../contracts/xylem-os/fixtures.json),
@@ -143,8 +144,8 @@ that is missing.
 | `NAME` | `"xylem"` |
 | `ID` | `xylem`: what tells xylem from another OS |
 | `ID_LIKE` | `buildroot` |
-| `VERSION` | the version and the commit it was built from: `"beta1 (b73b9a7)"` |
-| `VERSION_ID` | the version alone; `dev` when the build names no version |
+| `VERSION` | the version and the commit it was built from: `"0.1.1 (b73b9a7)"` |
+| `VERSION_ID` | the version alone, the same as an update file's `version`: numbers joined by dots. `dev` when the build names no version, which a release never is. |
 | `BUILD_ID` | the commit |
 | `PRETTY_NAME` | a name for people, starting `xylem` |
 | `VARIANT_ID` | the board's id, as `XYLEM_BOARD` |
@@ -152,13 +153,16 @@ that is missing.
 
 - Leaf shows the OS as `NAME VERSION`, and `PRETTY_NAME` when either is
   missing.
-- `VERSION_ID` names a version. A frontend **must not** order versions by it.
+- A frontend **may** order versions by `VERSION_ID`, number by number with a
+  missing number counting as 0, as the OS orders update files. `dev` isn't
+  ordered against anything.
 - A frontend **must** ignore keys it doesn't know.
 
 | Reason | Rule |
 | --- | --- |
 | `not-xylem` | `ID` isn't `xylem` |
 | `missing-release-key` | `NAME`, `ID`, `VERSION`, `VERSION_ID`, `BUILD_ID` or `VARIANT_ID` is absent or empty |
+| `bad-version-id` | `VERSION_ID` is neither numbers joined by dots nor `dev` |
 
 ## Starting the frontend
 
@@ -422,6 +426,11 @@ boot script. It never changes the boot loader, the partition table, the data
 partition or the LEAF drive. This is format 1, which beta 1.1 is the first
 image to apply.
 
+Format 1 is fixed from beta 1.1 on: its name and place, its container, its
+manifest and the OS's checks. A change to any of them is a new format number,
+which a unit that doesn't know it refuses, and xylem's build makes format 1
+files for as long as units that know only format 1 are in use.
+
 ### Name and place
 
 - The OS looks for update files at the top of the LEAF drive: files whose
@@ -521,7 +530,7 @@ A frontend may offer updates. It doesn't apply one itself: it puts the file on
 the LEAF drive and restarts the unit.
 
 1. It takes the board from `XYLEM_BOARD` and the boot chain from
-   `xylem-update status`, below, and picks the file named for both:
+   `xylem-update info`, below, and picks the file named for both:
    `xylem-BOARD-CHAIN-VERSION.xup`.
 2. It writes the file at the top of the LEAF drive under a name that doesn't
    end in `.xup`, makes it durable, then renames it to its `.xup` name, so a
@@ -529,35 +538,33 @@ the LEAF drive and restarts the unit.
 3. It restarts the unit. The OS checks and applies the file at the next start,
    before the frontend starts.
 
-After the restart, the running version in `xylem-update status` says whether
+After the restart, the running version in `xylem-update info` says whether
 the update was taken. A frontend **must not** write the root slots, the boot
 partition or the updater's state on `/data`.
 
-Without `/usr/sbin/xylem-update`, or when `status` says slot `none`, the
-image takes no update files.
+Without `/usr/sbin/xylem-update`, or when `info` says `slot=none`, the image
+takes no update files.
 
 ### `xylem-update`
 
 | Command | Does | Answers |
 | --- | --- | --- |
-| `xylem-update status` | | lines for people, the first of them for a frontend too; exit 0 |
+| `xylem-update info` | | `key=value` lines, for a frontend; exit 0 |
+| `xylem-update status` | | lines for people; a frontend **must not** parse them; exit 0 |
 | `xylem-update boot` | init's, after the storage is mounted and before the frontend starts: applies an update file, or confirms a trial | |
 
-`status`'s first line:
+`info`'s keys:
 
-```text
-slot SLOT (CHAIN), version VERSION (BUILD)
-```
-
-| Part | Value |
+| Key | Value |
 | --- | --- |
-| SLOT | `a` or `b`, the root slot running; `none` on a card with no slots, which takes no update files |
-| CHAIN | the card's boot chain: `mainline` or `rkuboot` |
-| VERSION | the running version, as the manifest writes one; `none` when the image has none |
-| BUILD | what the running OS was built from; `?` when the image doesn't say |
+| `slot` | `a` or `b`, the root slot running; `none` on a card with no slots, which takes no update files |
+| `chain` | the card's boot chain: `mainline` or `rkuboot` |
+| `version` | the running version, as `VERSION_ID` in os-release; empty when the image has none |
+| `build` | what the running OS was built from, as `BUILD_ID`; empty when the image doesn't say |
+| `state` | `none`; `trial` while an update is on trial; `applying` when a cut left an update half written, which the next start writes again |
 
-A first line of another shape is the OS's bug (`bad-status-line`). The lines
-after it are for people: a frontend **must not** parse them.
+`info` without one of its five keys is the OS's bug (`missing-info-key`). A
+frontend **must** ignore keys it doesn't know.
 
 ## Older names
 
@@ -590,7 +597,8 @@ added here before xylem's release relies on it.
 ## Change procedure
 
 `xylem-os-1` is a skeleton. It freezes when beta 2, the first release built
-from xylem's own tree, ships. Until then:
+from xylem's own tree, ships, except the update file's format 1, which is
+fixed from beta 1.1 on (see [The update file](#the-update-file)). Until then:
 
 1. Change this file first.
 2. Update `fixtures.json` and, if a rule changed, its reader in

@@ -4,7 +4,7 @@
 The readers are what a frontend does with the files and answers the OS gives
 it: the board file, os-release, the setup file, root's keys file, and the
 answers of xylem-radio, xylem-ssh, xylem-display, kmsgrab and
-xylem-update status, and the update file's manifest. The normative
+xylem-update info, and the update file's manifest. The normative
 text is docs/xylem-os.md; if it and a reader disagree, the page wins.
 
 Each section of fixtures.json declares its rejection reasons. Every declared
@@ -139,6 +139,8 @@ def read_os_release(text: str) -> dict:
     for key in RELEASE_REQUIRED:
         if not values.get(key):
             raise Rejected("missing-release-key")
+    if values["VERSION_ID"] != "dev" and not re.fullmatch(r"[0-9]+(\.[0-9]+)*", values["VERSION_ID"]):
+        raise Rejected("bad-version-id")
     # What Leaf shows: NAME VERSION, else PRETTY_NAME, else NAME
     if values.get("NAME") and values.get("VERSION"):
         shown = f"{values['NAME']} {values['VERSION']}"
@@ -325,14 +327,8 @@ def read_manifest(case: dict) -> dict:
     return {"id": manifest_id, "version": version, "name": fields.get("name"), "sizes": sizes}
 
 
-STATUS_LINE = re.compile(r"slot (a|b|none) \(([a-z]+)\), version (\S+) \((\S+)\)")
-
-
-def read_update_status(text: str) -> dict:
-    m = STATUS_LINE.fullmatch(text_lines(text)[0])
-    if not m:
-        raise Rejected("bad-status-line")
-    return {"slot": m.group(1), "chain": m.group(2), "version": m.group(3), "build": m.group(4)}
+def read_update_info(text: str) -> dict:
+    return read_info(text, ("slot", "chain", "version", "build", "state"))
 
 
 # ---------------------------------------------------------------------------
@@ -347,7 +343,7 @@ READERS = {
     "display-info": lambda c: read_display_info(c["text"]),
     "kmsgrab": read_kmsgrab,
     "update-manifest": read_manifest,
-    "update-status": lambda c: read_update_status(c["text"]),
+    "update-info": lambda c: read_update_info(c["text"]),
 }
 
 

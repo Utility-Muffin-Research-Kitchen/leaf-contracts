@@ -95,7 +95,8 @@
       "$comment": "/etc/os-release. `shown` is what Leaf displays as the OS.",
       "reasons": [
         "not-xylem",
-        "missing-release-key"
+        "missing-release-key",
+        "bad-version-id"
       ],
       "cases": [
         {
@@ -114,15 +115,15 @@
         },
         {
           "name": "with-leaf-layer",
-          "note": "OS_NAME names the frontend layered on; other keys as without it.",
-          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"beta1 (b73b9a7)\"\nVERSION_ID=beta1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem beta1 for Leaf\"\nVARIANT_ID=mlp1\n",
+          "note": "A release: OS_NAME names the frontend layered on, and VERSION_ID is the update version (beta 1.1 is 0.1.1).",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=0.1.1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem beta1 for Leaf\"\nVARIANT_ID=mlp1\n",
           "expect": {
             "keys": {
               "OS_NAME": "Leaf",
-              "VERSION_ID": "beta1",
+              "VERSION_ID": "0.1.1",
               "VARIANT_ID": "mlp1"
             },
-            "shown": "xylem beta1 (b73b9a7)"
+            "shown": "xylem 0.1.1 (b73b9a7)"
           }
         },
         {
@@ -135,6 +136,12 @@
           "name": "no-build-id",
           "reason": "missing-release-key",
           "text": "NAME=\"xylem\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"dev (b73b9a7)\"\nVERSION_ID=dev\nPRETTY_NAME=\"xylem dev\"\nVARIANT_ID=rgdsplus\n"
+        },
+        {
+          "name": "version-id-as-a-name",
+          "reason": "bad-version-id",
+          "note": "A release's VERSION_ID is numbers joined by dots, so a frontend can order it.",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=beta1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem beta1 for Leaf\"\nVARIANT_ID=mlp1\n"
         }
       ]
     },
@@ -678,45 +685,46 @@
         }
       ]
     },
-    "update-status": {
-      "$comment": "The first line of `xylem-update status`'s answer. The lines after it are for people and are not read.",
+    "update-info": {
+      "$comment": "stdout of `xylem-update info`.",
       "reasons": [
-        "bad-status-line"
+        "missing-info-key"
       ],
       "cases": [
         {
           "name": "rkuboot-slot-a",
-          "text": "slot a (rkuboot), version 0.1.1 (b73b9a7)\nstate: none\n",
+          "text": "slot=a\nchain=rkuboot\nversion=0.1.1\nbuild=b73b9a7\nstate=none\n",
           "expect": {
             "slot": "a",
             "chain": "rkuboot",
             "version": "0.1.1",
-            "build": "b73b9a7"
+            "build": "b73b9a7",
+            "state": "none"
           }
         },
         {
           "name": "mainline-slot-b-on-trial",
-          "text": "slot b (mainline), version 0.1.2 (4f2e9f4)\nstate: trial b 1 0.1.2 4f2e9f4\n",
+          "text": "slot=b\nchain=mainline\nversion=0.1.2\nbuild=4f2e9f4\nstate=trial\n",
           "expect": {
             "slot": "b",
             "chain": "mainline",
-            "version": "0.1.2"
+            "state": "trial"
           }
         },
         {
           "name": "no-slots",
           "note": "A card with no root slots takes no update files.",
-          "text": "slot none (mainline), version none (?)\nstate: none\n",
+          "text": "slot=none\nchain=mainline\nversion=\nbuild=\nstate=none\n",
           "expect": {
             "slot": "none",
-            "version": "none",
-            "build": "?"
+            "version": "",
+            "build": ""
           }
         },
         {
-          "name": "something-else",
-          "reason": "bad-status-line",
-          "text": "usage: xylem-update boot|status\n"
+          "name": "no-chain",
+          "reason": "missing-info-key",
+          "text": "slot=a\nversion=0.1.1\nbuild=b73b9a7\nstate=none\n"
         }
       ]
     }
