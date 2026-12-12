@@ -144,7 +144,7 @@ that is missing.
 | `NAME` | `"xylem"` |
 | `ID` | `xylem`: what tells xylem from another OS |
 | `ID_LIKE` | `buildroot` |
-| `VERSION` | the version and the commit it was built from: `"0.1.1 (b73b9a7)"` |
+| `VERSION` | the release's name for people and the commit it was built from: `"beta1 (4fc9fd2)"`; `"dev (COMMIT)"` on a build that names no version. A frontend shows it and doesn't order by it. |
 | `VERSION_ID` | the version alone, the same as an update file's `version`: numbers joined by dots. `dev` when the build names no version, which a release never is. |
 | `BUILD_ID` | the commit |
 | `PRETTY_NAME` | a name for people, starting `xylem` |

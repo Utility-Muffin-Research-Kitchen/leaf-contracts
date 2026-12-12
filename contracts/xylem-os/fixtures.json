@@ -116,15 +116,15 @@
         },
         {
           "name": "with-leaf-layer",
-          "note": "A release: OS_NAME names the frontend layered on, and VERSION_ID is the update version (beta 1.1 is 0.1.1).",
-          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=0.1.1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem 0.1.1 for Leaf\"\nVARIANT_ID=mlp1\n",
+          "note": "A release: OS_NAME names the frontend layered on, VERSION carries the release's name for people, and VERSION_ID is the update version (beta 1.1 is 0.1.1).",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"beta1.1 (b73b9a7)\"\nVERSION_ID=0.1.1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem beta1.1 for Leaf\"\nVARIANT_ID=mlp1\n",
           "expect": {
             "keys": {
               "OS_NAME": "Leaf",
               "VERSION_ID": "0.1.1",
               "VARIANT_ID": "mlp1"
             },
-            "shown": "xylem 0.1.1 (b73b9a7)",
+            "shown": "xylem beta1.1 (b73b9a7)",
             "version": "0.1.1"
           }
         },
