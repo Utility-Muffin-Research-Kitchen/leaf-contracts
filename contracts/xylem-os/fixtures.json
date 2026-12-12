@@ -92,7 +92,7 @@
       ]
     },
     "os-release": {
-      "$comment": "/etc/os-release. `shown` is what Leaf displays as the OS.",
+      "$comment": "/etc/os-release. `shown` is what Leaf displays as the OS; `version` is VERSION_ID as a frontend orders it (null for dev).",
       "reasons": [
         "not-xylem",
         "missing-release-key",
@@ -110,20 +110,34 @@
               "BUILD_ID": "b73b9a7",
               "VARIANT_ID": "rgdsplus"
             },
-            "shown": "xylem dev (b73b9a7)"
+            "shown": "xylem dev (b73b9a7)",
+            "version": null
           }
         },
         {
           "name": "with-leaf-layer",
           "note": "A release: OS_NAME names the frontend layered on, and VERSION_ID is the update version (beta 1.1 is 0.1.1).",
-          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=0.1.1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem beta1 for Leaf\"\nVARIANT_ID=mlp1\n",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=0.1.1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem 0.1.1 for Leaf\"\nVARIANT_ID=mlp1\n",
           "expect": {
             "keys": {
               "OS_NAME": "Leaf",
               "VERSION_ID": "0.1.1",
               "VARIANT_ID": "mlp1"
             },
-            "shown": "xylem 0.1.1 (b73b9a7)"
+            "shown": "xylem 0.1.1 (b73b9a7)",
+            "version": "0.1.1"
+          }
+        },
+        {
+          "name": "beta-1-card",
+          "note": "Beta 1 images say VERSION_ID=beta1, before versions were numbers; a frontend reads that one value as 0.1.",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"beta1 (4fc9fd2)\"\nVERSION_ID=beta1\nBUILD_ID=4fc9fd2\nPRETTY_NAME=\"xylem beta1 for Leaf\"\nVARIANT_ID=mlp1\n",
+          "expect": {
+            "keys": {
+              "VERSION_ID": "beta1"
+            },
+            "shown": "xylem beta1 (4fc9fd2)",
+            "version": "0.1"
           }
         },
         {
@@ -140,8 +154,8 @@
         {
           "name": "version-id-as-a-name",
           "reason": "bad-version-id",
-          "note": "A release's VERSION_ID is numbers joined by dots, so a frontend can order it.",
-          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=beta1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem beta1 for Leaf\"\nVARIANT_ID=mlp1\n"
+          "note": "A release's VERSION_ID is numbers joined by dots, so a frontend can order it; only beta 1's own `beta1` is read otherwise.",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=latest\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem 0.1.1 for Leaf\"\nVARIANT_ID=mlp1\n"
         }
       ]
     },
@@ -545,6 +559,22 @@
           "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.1.0\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n",
           "expect": {
             "version": "0.1.1.0"
+          }
+        },
+        {
+          "name": "development-card-takes-a-release",
+          "note": "While the running VERSION_ID is dev, any numbered version is taken, so a development card can move onto a release by an update.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "dev",
+            "build": "9a8b7c6",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n",
+          "expect": {
+            "version": "0.1.2"
           }
         },
         {

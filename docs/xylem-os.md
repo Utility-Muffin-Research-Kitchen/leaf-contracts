@@ -155,14 +155,15 @@ that is missing.
   missing.
 - A frontend **may** order versions by `VERSION_ID`, number by number with a
   missing number counting as 0, as the OS orders update files. `dev` isn't
-  ordered against anything.
+  ordered against anything. Beta 1 images say `beta1`, which a frontend reads
+  as `0.1` (see [Older names](#older-names)).
 - A frontend **must** ignore keys it doesn't know.
 
 | Reason | Rule |
 | --- | --- |
 | `not-xylem` | `ID` isn't `xylem` |
 | `missing-release-key` | `NAME`, `ID`, `VERSION`, `VERSION_ID`, `BUILD_ID` or `VARIANT_ID` is absent or empty |
-| `bad-version-id` | `VERSION_ID` is neither numbers joined by dots nor `dev` |
+| `bad-version-id` | `VERSION_ID` is neither numbers joined by dots, nor `dev`, nor beta 1's `beta1` |
 
 ## Starting the frontend
 
@@ -496,7 +497,7 @@ the file, for the reason in the fixtures:
 | 2 | `board` is this unit's board | `wrong-board` |
 | 2 | `chain` is this card's boot chain | `wrong-chain` |
 | 3 | `version` is numbers joined by dots | `bad-version` |
-| 3 | `version` is newer than the running one, or the same with another `build` | `not-newer` |
+| 3 | `version` is newer than the running one, or the same with another `build`. While the running `VERSION_ID` is `dev`, any numbered version passes, so a development card can move onto a release by an update. | `not-newer` |
 | 4 | the file isn't in the unit's history: applied, rolled back or given up on before | `in-history` |
 | 5 | `slot_size` is the size of the slot not in use, and `root_size` is no more than it | `wrong-slot-size` |
 | 6 | the manifest has one well-formed `member` line for each member | `bad-member` |
@@ -584,6 +585,7 @@ new name first and the older one when the new one is missing.
 | `XYLEM_SPLASH_TURN` | `GG_SPLASH_TURN` |
 | `XYLEM_CABLE` | none: 61 on the Miniloong Pocket 1, 60 on the RG DS Plus |
 | `XYLEM_USB_PORT` | none |
+| `VERSION_ID` numbers joined by dots | `beta1`, read as `0.1`: that one value, not a pattern |
 | `/run/xylem/xdg/wayland-1` (the compositor's socket) | `/run/gg/xdg/wayland-1`, and `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY` unset |
 
 The commands (`xylem-radio`, `xylem-display`, `xylem-ssh`), the setup file,

@@ -139,14 +139,22 @@ def read_os_release(text: str) -> dict:
     for key in RELEASE_REQUIRED:
         if not values.get(key):
             raise Rejected("missing-release-key")
-    if values["VERSION_ID"] != "dev" and not re.fullmatch(r"[0-9]+(\.[0-9]+)*", values["VERSION_ID"]):
+    version_id = values["VERSION_ID"]
+    if version_id == "beta1":
+        # Beta 1's images, before versions were numbers (Older names)
+        ordered = "0.1"
+    elif version_id == "dev":
+        ordered = None
+    elif re.fullmatch(r"[0-9]+(\.[0-9]+)*", version_id):
+        ordered = version_id
+    else:
         raise Rejected("bad-version-id")
     # What Leaf shows: NAME VERSION, else PRETTY_NAME, else NAME
     if values.get("NAME") and values.get("VERSION"):
         shown = f"{values['NAME']} {values['VERSION']}"
     else:
         shown = values.get("PRETTY_NAME") or values.get("NAME", "")
-    return {"keys": values, "shown": shown}
+    return {"keys": values, "shown": shown, "version": ordered}
 
 
 # ---------------------------------------------------------------------------
@@ -309,9 +317,11 @@ def read_manifest(case: dict) -> dict:
     version = fields.get("version", "")
     if not VERSION.fullmatch(version):
         raise Rejected("bad-version")
-    order = version_cmp(version, unit["version"])
-    if order < 0 or (order == 0 and fields.get("build") == unit["build"]):
-        raise Rejected("not-newer")
+    # A running dev build takes any numbered version
+    if unit["version"] != "dev":
+        order = version_cmp(version, unit["version"])
+        if order < 0 or (order == 0 and fields.get("build") == unit["build"]):
+            raise Rejected("not-newer")
     manifest_id = hashlib.sha256(data).hexdigest()
     if manifest_id in unit.get("history", []):
         raise Rejected("in-history")
