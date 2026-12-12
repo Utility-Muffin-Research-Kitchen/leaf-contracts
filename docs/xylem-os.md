@@ -1,0 +1,622 @@
+# XYLEM-OS-1 - What xylem Gives a Frontend: Normative Contract
+
+Date: 2026-12-09
+
+This is the **normative text** for `xylem-os-1`: the interfaces the xylem
+operating system gives the frontend it starts at boot (Leaf) and the apps that
+frontend runs. xylem is the Linux under Leaf on the Miniloong Pocket 1 and the
+Anbernic RG DS Plus.
+
+| Party | Who | Obligation in one line |
+| --- | --- | --- |
+| **OS** | a xylem card image | mount the card, describe the board, start the frontend, and answer the commands below as written |
+| **Frontend** | Leaf: its session script, its daemon (Jawaka's `jawakad`) and the apps it starts | read the board and the OS from the files below, change the system only through the commands below |
+
+This is a **skeleton**. It writes down what xylem already promises a frontend,
+as the code does it today, and promises nothing new. It grows with a
+companion change here whenever xylem changes one of these interfaces, and it
+freezes at beta 2, and the update file's format at beta 1.1 (see
+[Change procedure](#change-procedure)).
+
+The machine-checkable half is
+[`../contracts/xylem-os/fixtures.json`](../contracts/xylem-os/fixtures.json),
+checked by the reference readers in
+[`../contracts/xylem-os/scripts/validate_fixtures.py`](../contracts/xylem-os/scripts/validate_fixtures.py).
+It covers the files a frontend parses: the board file, `os-release`, the setup
+file, and the commands' answers. If the fixtures and this file disagree, **this
+file wins**.
+
+The words **must**, **must not** and **may** are used in their usual
+specification sense. "The frontend" means anything Leaf runs, apps included.
+
+---
+
+## Where each interface is
+
+None of this is in xylem's `main` branch yet. Today's images (beta 1) were
+built before the move into xylem, under the older names in
+[Older names](#older-names). Each interface comes into xylem with one of its
+pull request groups:
+
+| Interface | Section | Comes into xylem with |
+| --- | --- | --- |
+| `/mnt/sdcard`, `/data`, `/roms` | [Storage](#storage) | the base OS |
+| `/etc/xylem/board` | [The board file](#the-board-file) | the common layer |
+| `/etc/os-release` | [os-release](#os-release) | the common layer; `OS_NAME` with the Leaf layer |
+| `/etc/init.d/leaf` | [Starting the frontend](#starting-the-frontend) | the Leaf layer |
+| the frontend's environment | [The frontend's environment](#the-frontends-environment) | the Leaf layer |
+| the USB storage mark | [USB storage mode](#usb-storage-mode) | the base OS (the mark's variable with the Leaf layer) |
+| `xylem-setup.txt`, `authorized_keys` | [The setup file](#the-setup-file) | the base OS |
+| `/usr/sbin/xylem-ssh` | [SSH](#ssh-xylem-ssh) | the base OS |
+| `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
+| `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
+| `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
+| the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
+
+## Conventions
+
+- The OS's commands run as root, and so does the frontend.
+- A command run with arguments it doesn't know writes a usage line to stderr
+  and exits 2.
+- Messages for people go to the kernel log, and some to `xylem.log` at the top
+  of the LEAF drive. Neither is an interface: a frontend may show them but
+  **must not** parse them.
+- A file under `/run` lasts until the unit restarts. A file under `/data`
+  lasts across restarts and OS updates.
+
+## Storage
+
+The card in the boot slot holds the OS, a data partition and the games
+partition. The OS mounts them before it starts the frontend.
+
+| Mount point | What it is | Promised |
+| --- | --- | --- |
+| `/mnt/sdcard` | the games partition, labeled `LEAF`: the frontend, games, saves | exFAT, made by the OS on the first start; read-write. Mounted as FAT (`utf8`, `shortname=mixed`) when someone has reformatted it as FAT. **Read-only** while a card repair holds it. |
+| `/data` | the OS's own state (SSH keys, radio and display choices, the USB storage mark) | ext4. The frontend writes there only at a path the OS hands it (`LEAF_XYLEM_USB_STORAGE_MARK`). |
+| `/roms` | the card in the second slot, when there is one: its first partition | exFAT, or FAT with UTF-8 names, or what the kernel finds. **Read-only** while a card repair holds it. |
+
+- The frontend is never started without `/mnt/sdcard` mounted. It can be
+  started without `/data` (a card with no data partition): then
+  `LEAF_XYLEM_USB_STORAGE_MARK` is unset and the OS's commands that keep a
+  choice fail or keep it only until the next restart, as each section says.
+- `/roms` can be mounted a few seconds after the frontend starts: the OS waits
+  up to 5 s for a slow card in the background. A card put in after that, or
+  after the frontend started, is the frontend's to mount at `/roms`. Board
+  files name the slot (`XYLEM_ROMS_MMC`); a board without one has no `/roms`.
+- When init shuts the unit down, it stops the frontend first, then unmounts
+  `/mnt/sdcard`, `/roms` and `/data`. A games partition left dirty is checked
+  and repaired at the next start, before it's mounted. The OS never checks or
+  writes the second slot's card.
+- In [USB storage mode](#usb-storage-mode) neither `/mnt/sdcard` nor `/roms`
+  is mounted, and the frontend isn't started.
+
+The frontend's own layout on `/mnt/sdcard` (`.system/leaf/platforms/BOARD/`,
+`.userdata`, `Roms`) is Leaf's runtime path contract (`PATH-2`), not this one.
+
+## The board file
+
+`/etc/xylem/board` says what differs between boards. Every image has one.
+
+Its format is a shell file meant to be read with `.`:
+
+- one `KEY=value` per line, the key in capitals, digits and `_`;
+- the value bare, or in double quotes when it has spaces;
+- no shell expansion: no `$`, backquote or backslash anywhere in a value;
+- empty lines and lines starting with `#` are comments.
+
+A frontend **may** read it with `.` in a shell or line by line; a line reader
+strips one pair of double quotes. It **must** ignore keys it doesn't know:
+keys are added in later versions of this contract.
+
+| Key | Value | Rule |
+| --- | --- | --- |
+| `XYLEM_BOARD` | the board's id: `mlp1`, `rgdsplus` | lowercase letters and digits. The name a frontend's files for this board go under, and the board part of a `BOARD-xylem` platform id (`STORE-CONTENT-1`). |
+| `XYLEM_ROMS_MMC` | the second card slot's controller, as the kernel's platform device name (`fe2c0000.mmc`) | empty when the board has no second slot. The slot's card is under `/sys/bus/platform/devices/VALUE/mmc_host/`. |
+| `XYLEM_TOP_CONNECTOR` | the DRM connector of the panel the OS's compositor uses (`DSI-2`) | not empty |
+| `XYLEM_PA_CARDS` | the ALSA cards the sound server waits for, by id, space-separated (`aw88166 rk817hp`) | not empty |
+| `XYLEM_SPLASH_TURN` | `1` when the panel is portrait and the boot picture is turned a quarter turn | `1` or empty, written bare |
+| `XYLEM_CABLE` | the USB cable network's number NN: the unit is `10.NN.0.1`, the computer `10.NN.0.2` | 60 to 99. The board's default: a unit's setup file can change it (`cable=`). |
+| `XYLEM_USB_PORT` | how the OS's screens name the port a computer's cable goes in (`port marked DC/USB`) | not empty; reads after "the" in a sentence |
+
+Every key in the table is present in every board file.
+
+A board file that breaks a rule above is the OS's bug. The reasons, in the
+fixtures:
+
+| Reason | Rule |
+| --- | --- |
+| `not-assignment` | a line that isn't empty, a comment, or `KEY=value` |
+| `shell-expansion` | a value with `$`, a backquote, a backslash, or an unbalanced quote |
+| `missing-key` | a key from the table is absent |
+| `empty-key` | a key that may not be empty is |
+| `bad-board-id` | `XYLEM_BOARD` isn't lowercase letters and digits |
+| `bad-splash-turn` | `XYLEM_SPLASH_TURN` is neither `1` nor empty, or is quoted |
+| `bad-board-cable` | `XYLEM_CABLE` isn't a number from 60 to 99 |
+
+## os-release
+
+`/etc/os-release` is a link to `/usr/lib/os-release`, in `os-release(5)`
+form. A frontend reads `/etc/os-release` first and `/usr/lib/os-release` when
+that is missing.
+
+| Key | Value |
+| --- | --- |
+| `NAME` | `"xylem"` |
+| `ID` | `xylem`: what tells xylem from another OS |
+| `ID_LIKE` | `buildroot` |
+| `VERSION` | the version and the commit it was built from: `"0.1.1 (b73b9a7)"` |
+| `VERSION_ID` | the version alone, the same as an update file's `version`: numbers joined by dots. `dev` when the build names no version, which a release never is. |
+| `BUILD_ID` | the commit |
+| `PRETTY_NAME` | a name for people, starting `xylem` |
+| `VARIANT_ID` | the board's id, as `XYLEM_BOARD` |
+| `OS_NAME` | `"Leaf"` on an image with the Leaf layer; absent without it |
+
+- Leaf shows the OS as `NAME VERSION`, and `PRETTY_NAME` when either is
+  missing.
+- A frontend **may** order versions by `VERSION_ID`, number by number with a
+  missing number counting as 0, as the OS orders update files. `dev` isn't
+  ordered against anything. Beta 1 images say `beta1`, which a frontend reads
+  as `0.1` (see [Older names](#older-names)).
+- A frontend **must** ignore keys it doesn't know.
+
+| Reason | Rule |
+| --- | --- |
+| `not-xylem` | `ID` isn't `xylem` |
+| `missing-release-key` | `NAME`, `ID`, `VERSION`, `VERSION_ID`, `BUILD_ID` or `VARIANT_ID` is absent or empty |
+| `bad-version-id` | `VERSION_ID` is neither numbers joined by dots, nor `dev`, nor beta 1's `beta1` |
+
+## Starting the frontend
+
+`/etc/init.d/leaf` starts the frontend from the LEAF drive and keeps it
+running. The frontend's entry is one fixed path:
+
+```text
+/mnt/sdcard/.system/leaf/platforms/BOARD/launcher/leaf-xylem-session
+```
+
+BOARD is `XYLEM_BOARD`. The OS runs it as `/bin/sh ENTRY start`, in a session
+of its own, with standard input and output on `/dev/null`, so the file needs
+no execute bit (the LEAF drive is exFAT). It calls `ENTRY stop` to stop the
+frontend and `ENTRY status` from its own `status`.
+
+Before each start the OS has its compositor running: Weston, with the kiosk
+shell, at the refresh rate [`xylem-display`](#refresh-rate-xylem-display)
+gives it. Its socket is `/run/xylem/xdg/wayland-1`, and the OS hands the
+frontend its place in `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY`.
+
+The OS starts the frontend when all of these hold:
+
+- the boot isn't in USB storage mode;
+- the frontend isn't turned off (`leaf off`) or stopped (`leaf stop`);
+- `/mnt/sdcard` is mounted;
+- the entry exists.
+
+Otherwise it waits, checking every 2 s, so a frontend copied onto a running
+unit starts without a restart. With no entry on the card, the OS shows a
+screen saying the frontend isn't installed.
+
+When the entry's `start` ends, the OS starts it again. A run shorter than 30 s
+counts as short, and each short run in a row doubles the wait before the next
+start, from 5 s up to 60 s. A longer run starts again at once; one ended by
+`leaf stop` waits for `leaf start`.
+
+When the frontend's launcher is up, the frontend creates the file named in
+`LEAF_XYLEM_READY_FILE`. The OS then marks the boot as finished.
+
+The frontend turns the unit off or restarts it itself, once its own work is
+done. When something else turns it off through init (`poweroff` or `reboot`
+without `-f`), init runs `leaf shutdown` first, which stops the frontend with
+`ENTRY stop`.
+
+### Commands
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `leaf stop` | stops the frontend (`ENTRY stop`, waiting up to 25 s) and keeps it stopped until `leaf start` or the next boot | exit 0; exit 1 while a Leaf zip is being installed, or when the session is still running after 25 s |
+| `leaf start` | lets a stopped frontend start again, within a few seconds | exit 0 |
+| `leaf restart` | `stop`, then `start` | exit 0 |
+| `leaf off` | no frontend from now on, kept across restarts | exit 0 |
+| `leaf on` | undoes `off` and starts the frontend | exit 0 |
+| `leaf status` | | lines starting `leaf: `. While the session runs, a line `leaf: launcher up` once the ready file exists, then the entry's own `status` lines. |
+| `leaf weston-restart` | stops the compositor and starts it again at the chosen rate, while the frontend runs | exit 0 when it's back; exit 3 when no compositor of this script's runs (nothing to do); exit 1 when it isn't back within 10 s |
+| `leaf run` | init's entry: one start | |
+| `leaf shutdown` | init's first step at shutdown: the frontend, then the compositor | |
+
+The command is `/etc/init.d/leaf`. After `weston-restart` the frontend's Wayland
+clients have lost their compositor and are started again by the frontend.
+
+## The frontend's environment
+
+What the OS sets when it starts the entry:
+
+| Variable | Value | Set when |
+| --- | --- | --- |
+| `HOME` | `/root` | always |
+| `LEAF_XYLEM_READY_FILE` | a file under `/run` the frontend creates once its launcher is up | always |
+| `LEAF_XYLEM_USB_STORAGE_MARK` | the [USB storage mark](#usb-storage-mode)'s path | `/data` is mounted |
+| `XDG_RUNTIME_DIR` | `/run/xylem/xdg`, the compositor's directory | always |
+| `WAYLAND_DISPLAY` | `wayland-1`, the compositor's socket in it | always |
+
+The frontend **must** take the compositor from `XDG_RUNTIME_DIR` and
+`WAYLAND_DISPLAY` and pass them on to the programs it starts. It **may** fall
+back to its own default only when they're unset, which is the case on beta 1
+images (see [Older names](#older-names)).
+
+The rest of the environment is init's. Everything else the frontend needs (its
+paths, its other display variables) it sets itself.
+
+## USB storage mode
+
+For one boot the unit is a drive on a computer, over the cable: LEAF as the
+first drive, the second slot's card, whole, as the second. The frontend isn't
+started. A button, or the cable pulled once a computer had the drives,
+restarts the unit into a normal boot.
+
+Two ways into it, both for the next boot only:
+
+- Volume Up held when the unit is switched on.
+- The frontend creates the file named in `LEAF_XYLEM_USB_STORAGE_MARK`, then
+  restarts the unit.
+
+The mark:
+
+- Only the file's existence counts; its content is ignored. Leaf writes
+  `menu`.
+- The frontend **must** make it durable before it restarts (`fsync` the file
+  and its directory).
+- It **may** remove it to change its mind before the restart.
+- The OS removes it at the next boot, before anything else, so the boot after
+  that is a normal one whatever happens.
+- With `LEAF_XYLEM_USB_STORAGE_MARK` unset, the frontend offers no way into
+  USB storage mode.
+
+## The setup file
+
+Two files a person copies to the top of the LEAF drive, for a unit with no
+SSH yet. A release image reads them at every start, once `/data` and
+`/mnt/sdcard` are mounted. Each is applied to
+`/data`, then deleted, with the `._` copy a Mac leaves. What was done, or what
+was wrong, goes to `xylem.log`.
+
+### `xylem-setup.txt`
+
+One `key=value` per line. Space around the key and the value is ignored, keys
+are case-insensitive, `#` starts a comment line, Windows line ends and a UTF-8
+byte-order mark are ignored, and unknown keys are ignored. When a key appears
+twice, the last usable line wins.
+
+| Key | Value | Does |
+| --- | --- | --- |
+| `hostname` | letters, digits and `-`, 1 to 63, not starting or ending with `-` | names the unit, from this start on |
+| `ssh` | `on`, `yes`, `1`, `off`, `no` or `0`, any case | turns SSH on or off (`xylem-ssh on` or `off`) |
+| `cable` | the board's own `XYLEM_CABLE`, or `63` to `99` | the cable network's number, at once: the computer sees the cable unplugged and plugged back in |
+
+A line the OS can't use is skipped and logged, and the rest of the file is
+applied. The reasons, in the fixtures:
+
+| Reason | Line |
+| --- | --- |
+| `not-key-value` | a line that isn't empty, a comment, or `key=value` |
+| `bad-hostname` | `hostname` that breaks its rule |
+| `bad-ssh` | `ssh` that is none of its values |
+| `bad-cable` | `cable` that is none of its values, and not 60, 61 or 62 |
+| `reserved-cable` | `cable=60`, `61` or `62` when it isn't the board's own `XYLEM_CABLE`: those are the numbers the boards start with (60 the RG DS Plus, 61 the Miniloong Pocket 1, 62 the RG DS) |
+
+### `authorized_keys`
+
+Also read as `authorized_keys.txt`. SSH public keys, one per line, as an
+OpenSSH `.pub` file has them. The usable lines replace root's keys, and SSH is
+turned on unless `xylem-setup.txt` says `ssh=off` in the same start. A file
+with no usable key leaves root's keys as they were and is still deleted:
+
+| Reason | File |
+| --- | --- |
+| `private-key` | holds a private key and no public one |
+| `no-public-key` | holds neither |
+
+## SSH: `xylem-ssh`
+
+`/usr/sbin/xylem-ssh` switches the OS's SSH server. Without the file, the image
+has no SSH switch. Key logins only, on port 22; root has no password.
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `xylem-ssh on` | SSH on now and at every start; makes the host key the first time | exit 0; exit 1 with a message on stderr (no `/data`, the server didn't start) |
+| `xylem-ssh off` | SSH off now and from the next start; open sessions stay until they end | exit 0; exit 1 when the choice can't be written. Without `/data` it stops the server and keeps nothing. |
+| `xylem-ssh status` | | `on` or `off`, the choice; exit 0 |
+| `xylem-ssh info` | | `key=value` lines, exit 0 |
+| `xylem-ssh boot` | init's: the server, if it's on | |
+
+`info`'s keys:
+
+| Key | Value |
+| --- | --- |
+| `state` | `on` or `off` |
+| `running` | `yes` or `no` |
+| `port` | `22` |
+| `keys` | how many keys root has |
+| `fingerprint` | the ED25519 host key's, `SHA256:...`; empty before the first `on` |
+
+The keys and host keys live on `/data`, so the host key stays the same from
+one start to the next and across OS updates. Keys come from the setup file;
+the frontend doesn't write them.
+
+`info` without one of its five keys is the OS's bug (`missing-info-key`).
+A frontend **must** ignore keys it doesn't know.
+
+## Wi-Fi and Bluetooth: `xylem-radio`
+
+`/usr/sbin/xylem-radio` is the only way a frontend turns the radios on and
+off. The frontend loads no modules and starts no daemons itself. Without the
+file, the image has no radios.
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `xylem-radio wifi status` | | one line: `on`, `off`, or `none` (no such radio); exit 0 |
+| `xylem-radio bluetooth status` | | the same |
+| `xylem-radio wifi on` | Wi-Fi up; blocks until done (a few seconds) | exit 0 and the choice kept; exit 1 on failure, the choice unchanged |
+| `xylem-radio bluetooth on` | Bluetooth up; blocks until done (up to about 10 s) | the same |
+| `xylem-radio wifi off`, `bluetooth off` | the radio down | exit 0 and the choice kept |
+| `xylem-radio suspend` | before the system sleeps: Wi-Fi down if it's on | exit 0 |
+| `xylem-radio resume` | after it wakes: Wi-Fi back up if `suspend` took it down; blocks until done | exit 0, also when Wi-Fi didn't come back |
+| `xylem-radio boot`, `shutdown` | init's | |
+
+- `on`, `off`, `suspend` and `resume` run one at a time. `status` answers
+  while another command runs.
+- The choice is kept across restarts on `/data`; without `/data`, until the
+  next restart. On a card's first start, Wi-Fi is on and Bluetooth off.
+- Bluetooth stays as it is over a sleep.
+- A `status` answer other than `on`, `off` or `none` is the OS's bug
+  (`unknown-radio-status`); a frontend treats it as `none`.
+
+**Wi-Fi on** means: `wlan0` up and `wpa_supplicant` running, its control
+socket at `/run/wpa_supplicant/wlan0` (`/var/run` is a link to `/run`). Its
+configuration has `update_config=1`, so `save_config` keeps networks across
+restarts. DHCP is the OS's: it asks for an address when the network connects
+and drops it when it disconnects.
+
+**Bluetooth on** means: the system D-Bus and `bluetoothd` running, the
+controller powered and named after the device's model, `bluetoothctl`
+available, and the sound server's Bluetooth modules loaded when the sound
+server runs. A connected audio device is a PulseAudio sink whose name starts
+`bluez_sink.`. There is no BlueALSA.
+
+## Refresh rate: `xylem-display`
+
+`/usr/sbin/xylem-display` sets the panel's refresh rate. Without the file, the
+image offers no choice.
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `xylem-display rates` | | the rates offered in Hz, low to high, on one line (`60 100 120`); nothing on a board that offers no choice; exit 0 |
+| `xylem-display rate` | | the rate chosen, or the panel's own until one is; nothing on a board that offers no choice; exit 0 |
+| `xylem-display rate HZ` | chooses HZ: kept on `/data`, and the compositor restarted at it when `/etc/init.d/leaf` runs it (`leaf weston-restart`) | exit 0; exit 1 with a message on stderr when HZ isn't offered, there's no `/data`, the choice can't be written, or the compositor didn't come back at HZ |
+| `xylem-display info` | | three lines: `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was); exit 0 |
+| `xylem-display weston-ini` | the compositor's start: writes its configuration at the chosen rate and prints the file's path | |
+
+- A board offers a choice when `rates` lists two or more rates.
+- `/run/xylem/display-rate` holds one line, the rate the running compositor
+  was started at, for a frontend that asks often. It's missing on a board that
+  offers no choice.
+- After `rate HZ` the frontend's Wayland clients have lost their compositor;
+  the frontend starts them again.
+- A choice the board doesn't offer (from another board's card, or an older
+  image) reads as the panel's own rate.
+- `info` without one of its three keys is the OS's bug
+  (`missing-info-key`). A frontend **must** ignore keys it doesn't know.
+
+## Reading the screen: `kmsgrab`
+
+`/usr/bin/kmsgrab` reads what the panel shows, whoever drew it, as stock
+LoongOS's tool of the same name does. Root only.
+
+| Command | Answers |
+| --- | --- |
+| `kmsgrab` | nothing on stdout; on stderr `Valid crtcs: N`, the first CRTC showing a picture, or `Valid crtcs:` when none does; exit 1 |
+| `kmsgrab --crtc N` | on stdout the CRTC's framebuffer as it is in memory: height rows of pitch bytes, each pixel B, G, R, X; on stderr a line `fb handle=H size=WxH(PITCH)`, possibly after other lines; exit 0 |
+
+`--crtc N` exits 1, with a message on stderr, when CRTC N shows nothing, its
+buffer isn't linear, or its format isn't XRGB8888 or ARGB8888. An exit 0
+with no `size=` line on stderr is the OS's bug (`no-size-line`); a frontend
+treats it as a failure.
+
+## The update file
+
+An update file replaces the OS: the root, the kernel, the device tree and the
+boot script. It never changes the boot loader, the partition table, the data
+partition or the LEAF drive. This is format 1, which beta 1.1 is the first
+image to apply.
+
+Format 1 is fixed from beta 1.1 on: its name and place, its container, its
+manifest and the OS's checks. A change to any of them is a new format number,
+which a unit that doesn't know it refuses, and xylem's build makes format 1
+files for as long as units that know only format 1 are in use.
+
+### Name and place
+
+- The OS looks for update files at the top of the LEAF drive: files whose
+  name ends in `.xup`, in any case. Files in folders are not looked at.
+- xylem's build names one `xylem-BOARD-CHAIN-VERSION.xup`, for instance
+  `xylem-mlp1-rkuboot-0.1.2.xup`. The name is for people: only the manifest
+  decides what the file is for.
+- Once the OS has written a file to the card, it deletes it. A file it
+  refuses gets `.refused` added to its name, so it isn't looked at again, and
+  the reason goes into `xylem.log` on the LEAF drive.
+
+### The container
+
+A tar archive in the POSIX ustar format, not compressed as a whole and not
+signed. It holds five regular files, no folders, with exactly these names, in
+this order:
+
+| # | Member | What it holds |
+| --- | --- | --- |
+| 1 | `manifest` | the manifest, below |
+| 2 | `root.ext4.gz` | the root file system image, gzip-compressed |
+| 3 | `kernel` | the kernel as the chain's boot script loads it: LZ4 on the mainline chain, gzip on rkuboot |
+| 4 | `devicetree` | the board's device tree blob |
+| 5 | `boot.scr` | the chain's boot script, as a U-Boot legacy script image |
+
+### The manifest
+
+ASCII text with LF line ends, at most 8 KiB. The first line is the format:
+`xylem-update 1`. Every other line is a field's name, one space, and its
+value.
+
+| Field | Value |
+| --- | --- |
+| `board` | the board it is for, as `XYLEM_BOARD`: `mlp1`, `rgdsplus` |
+| `chain` | the boot chain it is for: `mainline`, `rkuboot` |
+| `version` | numbers joined by dots, such as `0.1.2`; compared number by number, a missing number counting as 0 |
+| `build` | what it was built from (a commit), no spaces |
+| `name` | optional: the release's name for people, such as `beta 1.1` |
+| `slot_size` | the root slot it is made for, in bytes (1 GiB: `1073741824`) |
+| `root_size` | the root image unpacked, in bytes, no more than `slot_size` |
+| `root_sha256` | the SHA-256 of the root image unpacked, in lowercase hex |
+| `member` | `member NAME BYTES SHA256`: exactly one line for each of the four members after the manifest, its size in bytes and its SHA-256 in lowercase hex, as stored in the tar |
+
+The OS ignores a field it doesn't know, so a later build may add one without
+a new format number. Anything that changes how a file is applied takes a new
+format number, which a unit that doesn't know it refuses.
+
+A file is known by the SHA-256 of its manifest, which names every member's
+hash. That is what the unit's history records.
+
+Versions so far: beta 1 is `0.1`, beta 1.1 `0.1.1`, beta 2 `0.2`, and a first
+stable release `1.0`.
+
+### What the OS checks
+
+Before it writes anything, in this order. The first check that fails refuses
+the file, for the reason in the fixtures:
+
+| # | Check | Reason |
+| --- | --- | --- |
+| 1 | the first line starts `xylem-update ` | `not-an-update` |
+| 1 | the rest of it is `1` | `unknown-format` |
+| 2 | `board` is this unit's board | `wrong-board` |
+| 2 | `chain` is this card's boot chain | `wrong-chain` |
+| 3 | `version` is numbers joined by dots | `bad-version` |
+| 3 | `version` is newer than the running one, or the same with another `build`. While the running `VERSION_ID` is `dev`, any numbered version passes, so a development card can move onto a release by an update. | `not-newer` |
+| 4 | the file isn't in the unit's history: applied, rolled back or given up on before | `in-history` |
+| 5 | `slot_size` is the size of the slot not in use, and `root_size` is no more than it | `wrong-slot-size` |
+| 6 | the manifest has one well-formed `member` line for each member | `bad-member` |
+| 6 | the tar holds the five members in order, each the size and SHA-256 its `member` line says, and `boot.scr` is a U-Boot script image | |
+
+The last check reads the tar itself and has no fixture.
+
+The OS leaves a file on the LEAF drive, neither applied nor refused, while an
+earlier update is on trial, and on a card that has no second root slot. A
+card flashed before beta 1.1 has none: it takes updates only once it is
+flashed again with beta 1.1 or later.
+
+### How it is applied
+
+- The OS writes the root image to the slot not in use, reads it back and
+  compares it, and puts the kernel and device tree on the boot partition under
+  that slot's name. Then it marks that slot for one trial and restarts.
+- The new root confirms itself once the OS is healthy, not once a frontend
+  is: the modules for the kernel it booted are there
+  (`/lib/modules/RELEASE`, RELEASE as `uname -r` gives it), and its
+  libraries load. So the root image and the `kernel` member come from the
+  same build, or the update rolls back. A trial that
+  doesn't confirm (a panic, a hang switched off, a root that isn't healthy)
+  boots the old slot next time, and the file is then in the history as rolled
+  back.
+- The file's boot script replaces the card's own when the new root confirms,
+  never before: the trial runs under the boot script the card already had. The
+  card's fallback boot script is never replaced.
+- A power cut at any point leaves a card that boots the confirmed slot.
+
+### The frontend's side
+
+A frontend may offer updates. It doesn't apply one itself: it puts the file on
+the LEAF drive and restarts the unit.
+
+1. It takes the board from `XYLEM_BOARD` and the boot chain from
+   `xylem-update info`, below, and picks the file named for both:
+   `xylem-BOARD-CHAIN-VERSION.xup`.
+2. It writes the file at the top of the LEAF drive under a name that doesn't
+   end in `.xup`, makes it durable, then renames it to its `.xup` name, so a
+   power cut never leaves half a file under a name the OS reads.
+3. It restarts the unit. The OS checks and applies the file at the next start,
+   before the frontend starts.
+
+After the restart, the running version in `xylem-update info` says whether
+the update was taken. A frontend **must not** write the root slots, the boot
+partition or the updater's state on `/data`.
+
+Without `/usr/sbin/xylem-update`, or when `info` says `slot=none`, the image
+takes no update files.
+
+### `xylem-update`
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `xylem-update info` | | `key=value` lines, for a frontend; exit 0 |
+| `xylem-update status` | | lines for people; a frontend **must not** parse them; exit 0 |
+| `xylem-update boot` | init's, after the storage is mounted and before the frontend starts: applies an update file, or confirms a trial | |
+
+`info`'s keys:
+
+| Key | Value |
+| --- | --- |
+| `slot` | `a` or `b`, the root slot running; `none` on a card with no slots, which takes no update files |
+| `chain` | the card's boot chain: `mainline` or `rkuboot` |
+| `version` | the running version, as `VERSION_ID` in os-release; empty when the image has none |
+| `build` | what the running OS was built from, as `BUILD_ID`; empty when the image doesn't say |
+| `state` | `none`; `trial` while an update is on trial; `applying` when a cut left an update half written, which the next start writes again |
+
+`info` without one of its five keys is the OS's bug (`missing-info-key`). A
+frontend **must** ignore keys it doesn't know.
+
+## Older names
+
+Beta 1 images use these names. A frontend that runs on beta 1 cards reads the
+new name first and the older one when the new one is missing.
+
+| Now | Beta 1 |
+| --- | --- |
+| `/etc/xylem/board` | `/etc/gg/board` |
+| `XYLEM_BOARD` | `GG_BOARD` |
+| `XYLEM_ROMS_MMC` | `ROMS_MMC` |
+| `XYLEM_TOP_CONNECTOR` | `GG_TOP_CONNECTOR` |
+| `XYLEM_PA_CARDS` | `PA_CARDS` |
+| `XYLEM_SPLASH_TURN` | `GG_SPLASH_TURN` |
+| `XYLEM_CABLE` | none: 61 on the Miniloong Pocket 1, 60 on the RG DS Plus |
+| `XYLEM_USB_PORT` | none |
+| `VERSION_ID` numbers joined by dots | `beta1`, read as `0.1`: that one value, not a pattern |
+| `/run/xylem/xdg/wayland-1` (the compositor's socket) | `/run/gg/xdg/wayland-1`, and `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY` unset |
+
+The commands (`xylem-radio`, `xylem-display`, `xylem-ssh`), the setup file,
+the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
+
+## Not described yet
+
+A frontend uses these today, and they aren't part of this skeleton yet: the
+sound server's socket and sink names (`leaf_speaker`, `leaf_headphones`),
+installing a Leaf zip from the LEAF drive, card repair, and the BusyBox
+`poweroff -f` and `reboot -f` the frontend turns the unit off with. Each is
+added here before xylem's release relies on it.
+
+## Change procedure
+
+`xylem-os-1` is a skeleton. It freezes when beta 2, the first release built
+from xylem's own tree, ships, except the update file's format 1, which is
+fixed from beta 1.1 on (see [The update file](#the-update-file)). Until then:
+
+1. Change this file first.
+2. Update `fixtures.json` and, if a rule changed, its reader in
+   `validate_fixtures.py`, then run
+   `python3 contracts/xylem-os/scripts/validate_fixtures.py`.
+3. A new rejection reason gets a fixture naming it and a row in this file.
+4. A xylem pull request that changes an interface here comes with a companion
+   change to this file.
+
+Once frozen, a breaking change is `xylem-os-2`, never a change to version 1.
+
+## Related
+
+- [`../contracts/xylem-os/fixtures.json`](../contracts/xylem-os/fixtures.json): the fixture set
+- [`content-paks.md`](content-paks.md): `STORE-CONTENT-1`'s `BOARD-xylem` platform ids
+- [`../contracts/leaf-services/README.md`](../contracts/leaf-services/README.md): `PATH-2`, Leaf's runtime paths

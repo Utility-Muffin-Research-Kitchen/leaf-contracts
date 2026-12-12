@@ -1,0 +1,762 @@
+{
+  "$comment": "XYLEM-OS-1 fixtures: what a frontend reads from the OS, and how the reference readers in scripts/validate_fixtures.py read it. A case with `expect` must read as at least those values; a case with `reason` must be rejected for that reason. Hand-authored. The normative text is docs/xylem-os.md; if this file and that page disagree, the page wins.",
+  "contract": "xylem-os-1",
+  "sections": {
+    "board-file": {
+      "$comment": "/etc/xylem/board. Values as a shell's `.` would set them.",
+      "reasons": [
+        "not-assignment",
+        "shell-expansion",
+        "missing-key",
+        "empty-key",
+        "bad-board-id",
+        "bad-splash-turn",
+        "bad-board-cable"
+      ],
+      "cases": [
+        {
+          "name": "rgdsplus",
+          "note": "The RG DS Plus's board file as the common layer writes it, comments included.",
+          "text": "# The Anbernic RG DS Plus, as the OS's scripts and a frontend need to know it.\n# One file like this per board (buildroot/board/BOARD), read with `.`; common\n# scripts take what differs between boards from here and never test a board's\n# name.\n\n# The board's name: its folder under buildroot/board, and the name a frontend's\n# files for this board go under\nXYLEM_BOARD=rgdsplus\n# The second card slot (sdmmc1), by its controller: mainline's mmcblk numbers\n# aren't the board's\nXYLEM_ROMS_MMC=fe2c0000.mmc\n# The top panel's DRM connector (DSI-1, on dsi0, is the bottom one)\nXYLEM_TOP_CONNECTOR=DSI-2\n# The sound cards: the speakers' amplifiers, and the RK817 for headphones\nXYLEM_PA_CARDS=\"aw88166 rk817hp\"\n# The boot screen (xylem-splash) a quarter turn: for a portrait panel. Not\n# this board's.\nXYLEM_SPLASH_TURN=\n# The cable network's number: the unit at 10.60.0.1, the computer 10.60.0.2\nXYLEM_CABLE=60\n# The port a cable to a computer goes in, as the OS's screens name it. The one\n# marked OTG is host-only.\nXYLEM_USB_PORT=\"port marked DC/USB\"\n",
+          "expect": {
+            "XYLEM_BOARD": "rgdsplus",
+            "XYLEM_ROMS_MMC": "fe2c0000.mmc",
+            "XYLEM_TOP_CONNECTOR": "DSI-2",
+            "XYLEM_PA_CARDS": "aw88166 rk817hp",
+            "XYLEM_SPLASH_TURN": "",
+            "XYLEM_CABLE": "60",
+            "XYLEM_USB_PORT": "port marked DC/USB"
+          }
+        },
+        {
+          "name": "portrait-no-second-slot",
+          "note": "A made-up board: portrait panel, no second card slot, and a key from a later version, which a reader ignores.",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=70\nXYLEM_USB_PORT=\"USB-C port\"\nXYLEM_LATER_KEY=something\n",
+          "expect": {
+            "XYLEM_BOARD": "exampleboard",
+            "XYLEM_ROMS_MMC": "",
+            "XYLEM_SPLASH_TURN": "1",
+            "XYLEM_USB_PORT": "USB-C port"
+          }
+        },
+        {
+          "name": "export-line",
+          "reason": "not-assignment",
+          "note": "`export KEY=value` isn't KEY=value.",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nexport XYLEM_CABLE=70\nXYLEM_USB_PORT=\"USB-C port\"\n"
+        },
+        {
+          "name": "bare-value-with-space",
+          "reason": "not-assignment",
+          "note": "Unquoted, a shell would run `port` as a command.",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=70\nXYLEM_USB_PORT=USB-C port\n"
+        },
+        {
+          "name": "dollar-in-value",
+          "reason": "shell-expansion",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=70\nXYLEM_USB_PORT=\"$PORT\"\n"
+        },
+        {
+          "name": "unbalanced-quote",
+          "reason": "shell-expansion",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=70\nXYLEM_USB_PORT=\"USB-C port\n"
+        },
+        {
+          "name": "no-usb-port",
+          "reason": "missing-key",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=70\n"
+        },
+        {
+          "name": "empty-connector",
+          "reason": "empty-key",
+          "note": "XYLEM_ROMS_MMC and XYLEM_SPLASH_TURN may be empty; the others may not.",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=70\nXYLEM_USB_PORT=\"USB-C port\"\n"
+        },
+        {
+          "name": "board-id-with-dash",
+          "reason": "bad-board-id",
+          "note": "The id is the board part of a BOARD-xylem platform id, so it has no dash.",
+          "text": "XYLEM_BOARD=rg-ds-plus\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=70\nXYLEM_USB_PORT=\"USB-C port\"\n"
+        },
+        {
+          "name": "splash-turn-quoted",
+          "reason": "bad-splash-turn",
+          "note": "The boot screen matches the line XYLEM_SPLASH_TURN=1 exactly.",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=\"1\"\nXYLEM_CABLE=70\nXYLEM_USB_PORT=\"USB-C port\"\n"
+        },
+        {
+          "name": "cable-out-of-range",
+          "reason": "bad-board-cable",
+          "text": "XYLEM_BOARD=exampleboard\nXYLEM_ROMS_MMC=\nXYLEM_TOP_CONNECTOR=DSI-1\nXYLEM_PA_CARDS=rk817ext\nXYLEM_SPLASH_TURN=1\nXYLEM_CABLE=42\nXYLEM_USB_PORT=\"USB-C port\"\n"
+        }
+      ]
+    },
+    "os-release": {
+      "$comment": "/etc/os-release. `shown` is what Leaf displays as the OS; `version` is VERSION_ID as a frontend orders it (null for dev).",
+      "reasons": [
+        "not-xylem",
+        "missing-release-key",
+        "bad-version-id"
+      ],
+      "cases": [
+        {
+          "name": "development-build",
+          "note": "The form the common layer writes, VERSION_ID dev.",
+          "text": "NAME=\"xylem\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"dev (b73b9a7)\"\nVERSION_ID=dev\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem dev\"\nVARIANT_ID=rgdsplus\n",
+          "expect": {
+            "keys": {
+              "ID": "xylem",
+              "VERSION_ID": "dev",
+              "BUILD_ID": "b73b9a7",
+              "VARIANT_ID": "rgdsplus"
+            },
+            "shown": "xylem dev (b73b9a7)",
+            "version": null
+          }
+        },
+        {
+          "name": "with-leaf-layer",
+          "note": "A release: OS_NAME names the frontend layered on, and VERSION_ID is the update version (beta 1.1 is 0.1.1).",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=0.1.1\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem 0.1.1 for Leaf\"\nVARIANT_ID=mlp1\n",
+          "expect": {
+            "keys": {
+              "OS_NAME": "Leaf",
+              "VERSION_ID": "0.1.1",
+              "VARIANT_ID": "mlp1"
+            },
+            "shown": "xylem 0.1.1 (b73b9a7)",
+            "version": "0.1.1"
+          }
+        },
+        {
+          "name": "beta-1-card",
+          "note": "Beta 1 images say VERSION_ID=beta1, before versions were numbers; a frontend reads that one value as 0.1.",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"beta1 (4fc9fd2)\"\nVERSION_ID=beta1\nBUILD_ID=4fc9fd2\nPRETTY_NAME=\"xylem beta1 for Leaf\"\nVARIANT_ID=mlp1\n",
+          "expect": {
+            "keys": {
+              "VERSION_ID": "beta1"
+            },
+            "shown": "xylem beta1 (4fc9fd2)",
+            "version": "0.1"
+          }
+        },
+        {
+          "name": "buildroot-own",
+          "reason": "not-xylem",
+          "note": "Buildroot's default os-release, which xylem replaces.",
+          "text": "NAME=Buildroot\nVERSION=2025.02\nID=buildroot\nVERSION_ID=2025.02\nPRETTY_NAME=\"Buildroot 2025.02\"\n"
+        },
+        {
+          "name": "no-build-id",
+          "reason": "missing-release-key",
+          "text": "NAME=\"xylem\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"dev (b73b9a7)\"\nVERSION_ID=dev\nPRETTY_NAME=\"xylem dev\"\nVARIANT_ID=rgdsplus\n"
+        },
+        {
+          "name": "version-id-as-a-name",
+          "reason": "bad-version-id",
+          "note": "A release's VERSION_ID is numbers joined by dots, so a frontend can order it; only beta 1's own `beta1` is read otherwise.",
+          "text": "NAME=\"xylem\"\nOS_NAME=\"Leaf\"\nID=xylem\nID_LIKE=buildroot\nVERSION=\"0.1.1 (b73b9a7)\"\nVERSION_ID=latest\nBUILD_ID=b73b9a7\nPRETTY_NAME=\"xylem 0.1.1 for Leaf\"\nVARIANT_ID=mlp1\n"
+        }
+      ]
+    },
+    "setup-file": {
+      "$comment": "xylem-setup.txt at the top of the LEAF drive, on a board whose XYLEM_CABLE is `own_cable`. `skipped` lists the lines the OS skips, by reason, in order.",
+      "reasons": [
+        "not-key-value",
+        "bad-hostname",
+        "bad-ssh",
+        "bad-cable",
+        "reserved-cable"
+      ],
+      "cases": [
+        {
+          "name": "all-three",
+          "own_cable": "61",
+          "text": "# my unit\nhostname=pocket-2\nssh=on\ncable=63\n",
+          "expect": {
+            "hostname": "pocket-2",
+            "ssh": "on",
+            "cable": 63,
+            "skipped": []
+          }
+        },
+        {
+          "name": "own-cable-on-rg-ds-plus",
+          "own_cable": "60",
+          "note": "On an RG DS Plus (60) its own number is accepted and the Miniloong Pocket 1's 61 refused.",
+          "text": "cable=61\ncable=60\n",
+          "expect": {
+            "cable": 60,
+            "skipped": [
+              "reserved-cable"
+            ]
+          }
+        },
+        {
+          "name": "windows-notepad",
+          "own_cable": "61",
+          "note": "A byte-order mark, Windows line ends, spaces around the keys and values, and keys in capitals.",
+          "text": "﻿HostName = Den-Unit\r\n  SSH = Yes  \r\n",
+          "expect": {
+            "hostname": "Den-Unit",
+            "ssh": "on",
+            "cable": null,
+            "skipped": []
+          }
+        },
+        {
+          "name": "unknown-key-ignored",
+          "own_cable": "61",
+          "text": "theme=dark\nssh=0\n",
+          "expect": {
+            "hostname": null,
+            "ssh": "off",
+            "skipped": []
+          }
+        },
+        {
+          "name": "last-usable-wins",
+          "own_cable": "61",
+          "note": "A later unusable line doesn't undo an earlier usable one.",
+          "text": "hostname=first\nhostname=second\nhostname=-bad-\n",
+          "expect": {
+            "hostname": "second",
+            "skipped": [
+              "bad-hostname"
+            ]
+          }
+        },
+        {
+          "name": "no-equals",
+          "own_cable": "61",
+          "text": "ssh on\nhostname=ok\n",
+          "expect": {
+            "hostname": "ok",
+            "ssh": null,
+            "skipped": [
+              "not-key-value"
+            ]
+          }
+        },
+        {
+          "name": "hostname-too-long",
+          "own_cable": "61",
+          "text": "hostname=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+          "expect": {
+            "hostname": null,
+            "skipped": [
+              "bad-hostname"
+            ]
+          }
+        },
+        {
+          "name": "ssh-maybe",
+          "own_cable": "61",
+          "text": "ssh=maybe\n",
+          "expect": {
+            "ssh": null,
+            "skipped": [
+              "bad-ssh"
+            ]
+          }
+        },
+        {
+          "name": "cable-text",
+          "own_cable": "61",
+          "text": "cable=sixty-one\ncable=100\n",
+          "expect": {
+            "cable": null,
+            "skipped": [
+              "bad-cable",
+              "bad-cable"
+            ]
+          }
+        },
+        {
+          "name": "cable-of-another-board",
+          "own_cable": "61",
+          "text": "cable=60\ncable=62\n",
+          "expect": {
+            "cable": null,
+            "skipped": [
+              "reserved-cable",
+              "reserved-cable"
+            ]
+          },
+          "note": "On a Miniloong Pocket 1 (61): the RG DS Plus's 60 and the RG DS's 62 are refused."
+        }
+      ]
+    },
+    "authorized-keys": {
+      "$comment": "authorized_keys (or authorized_keys.txt) at the top of the LEAF drive. `keys` is how many lines become root's keys.",
+      "reasons": [
+        "private-key",
+        "no-public-key"
+      ],
+      "cases": [
+        {
+          "name": "two-keys",
+          "text": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample0 someone@laptop\nssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQExample= other@desktop\n",
+          "expect": {
+            "keys": 2
+          }
+        },
+        {
+          "name": "with-options-and-crlf",
+          "text": "﻿no-agent-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample0 someone@laptop\r\n# a comment\r\n",
+          "expect": {
+            "keys": 1
+          }
+        },
+        {
+          "name": "private-key-by-mistake",
+          "reason": "private-key",
+          "text": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----\n"
+        },
+        {
+          "name": "not-a-key",
+          "reason": "no-public-key",
+          "text": "my password is hunter2\n"
+        }
+      ]
+    },
+    "radio-status": {
+      "$comment": "stdout of `xylem-radio wifi status` or `xylem-radio bluetooth status`.",
+      "reasons": [
+        "unknown-radio-status"
+      ],
+      "cases": [
+        {
+          "name": "on",
+          "text": "on\n",
+          "expect": {
+            "status": "on"
+          }
+        },
+        {
+          "name": "off",
+          "text": "off\n",
+          "expect": {
+            "status": "off"
+          }
+        },
+        {
+          "name": "no-such-radio",
+          "text": "none\n",
+          "expect": {
+            "status": "none"
+          }
+        },
+        {
+          "name": "something-else",
+          "reason": "unknown-radio-status",
+          "text": "starting\n"
+        }
+      ]
+    },
+    "ssh-info": {
+      "$comment": "stdout of `xylem-ssh info`.",
+      "reasons": [
+        "missing-info-key"
+      ],
+      "cases": [
+        {
+          "name": "on-with-keys",
+          "text": "state=on\nrunning=yes\nport=22\nkeys=2\nfingerprint=SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU\n",
+          "expect": {
+            "state": "on",
+            "running": "yes",
+            "port": "22",
+            "keys": "2"
+          }
+        },
+        {
+          "name": "never-turned-on",
+          "note": "No host key yet: the fingerprint is empty.",
+          "text": "state=off\nrunning=no\nport=22\nkeys=0\nfingerprint=\n",
+          "expect": {
+            "state": "off",
+            "running": "no",
+            "keys": "0",
+            "fingerprint": ""
+          }
+        },
+        {
+          "name": "no-state",
+          "reason": "missing-info-key",
+          "text": "running=no\nport=22\nkeys=0\nfingerprint=\n"
+        }
+      ]
+    },
+    "display-info": {
+      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates.",
+      "reasons": [
+        "missing-info-key"
+      ],
+      "cases": [
+        {
+          "name": "three-rates",
+          "text": "rates=60 100 120\nrate=120\nrunning=120\n",
+          "expect": {
+            "rates": [
+              60,
+              100,
+              120
+            ],
+            "rate": "120",
+            "running": "120",
+            "choice_offered": true
+          }
+        },
+        {
+          "name": "no-choice",
+          "note": "A board with no rate table: every value empty.",
+          "text": "rates=\nrate=\nrunning=\n",
+          "expect": {
+            "rates": [],
+            "rate": "",
+            "running": "",
+            "choice_offered": false
+          }
+        },
+        {
+          "name": "chosen-not-yet-running",
+          "note": "Chosen while no compositor of the OS's start runs: the next one starts at it.",
+          "text": "rates=60 100 120\nrate=100\nrunning=60\n",
+          "expect": {
+            "rate": "100",
+            "running": "60"
+          }
+        },
+        {
+          "name": "no-running-line",
+          "reason": "missing-info-key",
+          "text": "rates=60 100 120\nrate=60\n"
+        }
+      ]
+    },
+    "kmsgrab": {
+      "$comment": "stderr and exit status of `kmsgrab` (crtc null) and `kmsgrab --crtc N`.",
+      "reasons": [
+        "no-size-line"
+      ],
+      "cases": [
+        {
+          "name": "probe",
+          "crtc": null,
+          "exit": 1,
+          "stderr": "Valid crtcs: 75\n",
+          "expect": {
+            "crtc": 75
+          }
+        },
+        {
+          "name": "probe-nothing-shown",
+          "crtc": null,
+          "exit": 1,
+          "stderr": "Valid crtcs:\n",
+          "expect": {
+            "crtc": null
+          }
+        },
+        {
+          "name": "grab",
+          "note": "Other lines may come before the size line.",
+          "crtc": 75,
+          "exit": 0,
+          "stderr": "a diagnostic line about the framebuffer\nfb handle=1 size=720x960(2880)\n",
+          "expect": {
+            "ok": true,
+            "width": 720,
+            "height": 960,
+            "pitch": 2880
+          }
+        },
+        {
+          "name": "grab-refused",
+          "crtc": 75,
+          "exit": 1,
+          "stderr": "not a linear buffer\n",
+          "expect": {
+            "ok": false
+          }
+        },
+        {
+          "name": "grab-without-size",
+          "reason": "no-size-line",
+          "crtc": 75,
+          "exit": 0,
+          "stderr": "fb handle=1\n"
+        }
+      ]
+    },
+    "update-manifest": {
+      "$comment": "An update file's manifest, checked by `unit`: its board, boot chain, running version and build, the size of its root slot not in use, and its history (the SHA-256s of manifests it had before). `expect.id` is the file's identity, the manifest's SHA-256. The member hashes are made up: only their form is checked here. The tar itself (member order, sizes, hashes, boot.scr) has no fixture.",
+      "reasons": [
+        "not-an-update",
+        "unknown-format",
+        "wrong-board",
+        "wrong-chain",
+        "bad-version",
+        "not-newer",
+        "in-history",
+        "wrong-slot-size",
+        "bad-member"
+      ],
+      "cases": [
+        {
+          "name": "beta-1-1-1-on-a-beta-1-1-unit",
+          "note": "An MLP1 on the rkuboot chain, running 0.1.1, takes 0.1.2.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n",
+          "expect": {
+            "id": "68c5576432b944e8de5bdd17c25e995d229bb262e28365b5ff0717f0a7a2de5c",
+            "version": "0.1.2",
+            "name": "beta 1.1.1",
+            "sizes": {
+              "root.ext4.gz": 115343360,
+              "kernel": 13631488,
+              "devicetree": 81920,
+              "boot.scr": 3072
+            }
+          }
+        },
+        {
+          "name": "unknown-field-and-member-order",
+          "note": "A field from a later build is ignored, and member lines may come in any order.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nmade_by xylem-ci\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n",
+          "expect": {
+            "version": "0.1.2",
+            "name": null
+          }
+        },
+        {
+          "name": "same-version-another-build",
+          "note": "The same version with another build is taken; 0.1.1.0 counts as 0.1.1.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.1.0\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n",
+          "expect": {
+            "version": "0.1.1.0"
+          }
+        },
+        {
+          "name": "development-card-takes-a-release",
+          "note": "While the running VERSION_ID is dev, any numbered version is taken, so a development card can move onto a release by an update.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "dev",
+            "build": "9a8b7c6",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n",
+          "expect": {
+            "version": "0.1.2"
+          }
+        },
+        {
+          "name": "a-tar-of-something-else",
+          "reason": "not-an-update",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "hello\n"
+        },
+        {
+          "name": "format-two",
+          "reason": "unknown-format",
+          "note": "A unit that knows format 1 refuses format 2.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 2\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "for-the-rg-ds-plus",
+          "reason": "wrong-board",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard rgdsplus\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "for-the-mainline-chain",
+          "reason": "wrong-chain",
+          "note": "The kernel's format and the boot script differ by chain.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain mainline\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "version-with-a-letter",
+          "reason": "bad-version",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2b\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "older-version",
+          "reason": "not-newer",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.2",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "same-version-same-build",
+          "reason": "not-newer",
+          "note": "The second fixture for not-newer: the running OS already is this build.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.2",
+            "build": "4f2e9f4",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "rolled-back-before",
+          "reason": "in-history",
+          "note": "The unit tried this file before; the history holds its manifest's SHA-256.",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": [
+              "68c5576432b944e8de5bdd17c25e995d229bb262e28365b5ff0717f0a7a2de5c"
+            ]
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "made-for-a-smaller-slot",
+          "reason": "wrong-slot-size",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 536870912\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember devicetree 81920 ae47e18e94590138ab77cece47e3afd58b000935c2e9067f14ad97f668eaa20d\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        },
+        {
+          "name": "no-devicetree-line",
+          "reason": "bad-member",
+          "unit": {
+            "board": "mlp1",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "slot_size": 1073741824,
+            "history": []
+          },
+          "text": "xylem-update 1\nboard mlp1\nchain rkuboot\nversion 0.1.2\nbuild 4f2e9f4\nname beta 1.1.1\nslot_size 1073741824\nroot_size 1073741824\nroot_sha256 4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2\nmember root.ext4.gz 115343360 46a927dd9b01474f206388a7d6e861f7e5836b356d54c8effbe76fe19e8bf1ea\nmember kernel 13631488 6923dd1bc0460082c5d55a831908c24a282860b7f1cd6c2b79cf1bc8857c639c\nmember boot.scr 3072 5f305941709ce8bba97cf92987dfb4d1e064109d5647ccdf4f88fec253821c67\n"
+        }
+      ]
+    },
+    "update-info": {
+      "$comment": "stdout of `xylem-update info`.",
+      "reasons": [
+        "missing-info-key"
+      ],
+      "cases": [
+        {
+          "name": "rkuboot-slot-a",
+          "text": "slot=a\nchain=rkuboot\nversion=0.1.1\nbuild=b73b9a7\nstate=none\n",
+          "expect": {
+            "slot": "a",
+            "chain": "rkuboot",
+            "version": "0.1.1",
+            "build": "b73b9a7",
+            "state": "none"
+          }
+        },
+        {
+          "name": "mainline-slot-b-on-trial",
+          "text": "slot=b\nchain=mainline\nversion=0.1.2\nbuild=4f2e9f4\nstate=trial\n",
+          "expect": {
+            "slot": "b",
+            "chain": "mainline",
+            "state": "trial"
+          }
+        },
+        {
+          "name": "no-slots",
+          "note": "A card with no root slots takes no update files.",
+          "text": "slot=none\nchain=mainline\nversion=\nbuild=\nstate=none\n",
+          "expect": {
+            "slot": "none",
+            "version": "",
+            "build": ""
+          }
+        },
+        {
+          "name": "no-chain",
+          "reason": "missing-info-key",
+          "text": "slot=a\nversion=0.1.1\nbuild=b73b9a7\nstate=none\n"
+        }
+      ]
+    }
+  }
+}
