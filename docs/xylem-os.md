@@ -52,6 +52,7 @@ pull request groups:
 | `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
+| the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` after beta 1.1 |
 
 ## Conventions
 
@@ -194,6 +195,10 @@ The OS starts the frontend when all of these hold:
 Otherwise it waits, checking every 2 s, so a frontend copied onto a running
 unit starts without a restart. With no entry on the card, the OS shows a
 screen saying the frontend isn't installed.
+
+Before each start, and while there is no entry, the OS installs a Leaf zip
+from the LEAF drive when there is one to install (see
+[Installing a Leaf zip](#installing-a-leaf-zip)).
 
 When the entry's `start` ends, the OS starts it again. A run shorter than 30 s
 counts as short, and each short run in a row doubles the wait before the next
@@ -570,6 +575,76 @@ takes no update files.
 `info` without one of its five keys is the OS's bug (`missing-info-key`). A
 frontend **must** ignore keys it doesn't know.
 
+## Installing a Leaf zip
+
+`/usr/sbin/leaf-install` installs the frontend from a zip at the top of the
+LEAF drive. `/etc/init.d/leaf` runs it before each start of the frontend, so
+a zip a person copies there installs at the next start, with no SSH.
+
+### The zip
+
+- Its name is `Leaf` or `leaf`, anything, `-xylem-BOARD` (BOARD as
+  `XYLEM_BOARD`), anything, and `.zip`. Leaf's build names it
+  `Leaf-VERSION-xylem-BOARD.zip`; a browser's ` (1)` before `.zip` is fine.
+  Files in folders are not looked at.
+- Stored or deflated, without zip64: under 65,535 entries and 4 GiB.
+- It holds the tree the frontend puts on the LEAF drive, with its release
+  file first: `.system/leaf/platforms/BOARD/launcher/xylem-release`.
+
+The release file has one `key=value` per line. The OS ignores keys it
+doesn't know.
+
+| Key | Value |
+| --- | --- |
+| `version` | the frontend's version: shown on the screen, and written into `.umrk/BOARD/release.json` |
+| `build` | when the zip was made, in seconds since 1970. The OS orders zips by it. |
+| `platform` | the board it is for, as `XYLEM_BOARD` |
+| `min_xylem_version` | optional: the oldest xylem it runs on, numbers joined by dots as `VERSION_ID` is |
+
+### Which zip, and what happens to it
+
+A zip is newer when its `build` is higher than the installed frontend's, in
+the release file under `.system/leaf/platforms/BOARD/launcher/`; with no such
+file, every zip is newer. The running xylem takes a zip when the zip has no
+`min_xylem_version`, when `VERSION_ID` is `dev`, or when `VERSION_ID` is
+`min_xylem_version` or newer, number by number with a missing number counting
+as 0 (`0.10` is newer than `0.9`). A `min_xylem_version` that isn't numbers
+joined by dots is never met, but on `dev`.
+
+Of the newer zips the running xylem takes, the OS installs the one with the
+highest `build`. Each zip:
+
+| The zip | What the OS does |
+| --- | --- |
+| installed | deletes it, with the `._` file a Mac leaves beside it |
+| the same `build` as the installed frontend | deletes it |
+| older | leaves it |
+| newer, but `min_xylem_version` is newer than the running xylem | leaves it as it is: not unpacked, not renamed. The screen and `xylem.log` say which xylem it needs, once a boot, and the installed frontend starts as it was. With none installed, that screen stays. |
+| without a release file for this board, with a `build` that isn't a number, or that doesn't unpack | renames it `NAME.failed`, so it isn't tried again |
+| more than the LEAF drive has room for | leaves it; the screen says how much room it needs |
+| still being copied (its size changes) | leaves it this time |
+
+Installing replaces `.system/leaf/platforms/BOARD/` whole and each
+`Apps/BOARD/NAME.pak` the zip holds, copies the rest of the zip over, and
+writes `.umrk/BOARD/release.json`. Nothing else on the LEAF drive changes. A
+power cut at any point leaves the frontend that was installed or, finished
+at the next start, the new one.
+
+### `min_xylem_version`
+
+It keeps a frontend made for a newer xylem off an older one, for instance
+when a frontend put an update file and a zip on the LEAF drive together and
+the update was refused or rolled back.
+
+- Leaf's build writes it. A zip without it installs on any xylem, as zips
+  made before the key do.
+- Images made before the key (beta 1 and beta 1.1) ignore it: there, a zip
+  installs at the next start whichever xylem runs then.
+- A zip left for a newer xylem stays at the top of the LEAF drive, said at
+  every boot, until something takes it away. An update file that rolled
+  back is in the history and never applied again, and a refused one is
+  renamed, so the xylem that zip needs may never come.
+
 ## Older names
 
 Beta 1 images use these names. A frontend that runs on beta 1 cards reads the
@@ -595,9 +670,8 @@ the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
 
 A frontend uses these today, and they aren't part of this skeleton yet: the
 sound server's socket and sink names (`leaf_speaker`, `leaf_headphones`),
-installing a Leaf zip from the LEAF drive, card repair, and the BusyBox
-`poweroff -f` and `reboot -f` the frontend turns the unit off with. Each is
-added here before xylem's release relies on it.
+card repair, and the BusyBox `poweroff -f` and `reboot -f` the frontend turns
+the unit off with. Each is added here before xylem's release relies on it.
 
 ## Change procedure
 
