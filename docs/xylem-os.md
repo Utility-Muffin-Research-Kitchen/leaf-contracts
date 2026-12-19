@@ -48,6 +48,7 @@ pull request groups:
 | the USB storage mark | [USB storage mode](#usb-storage-mode) | the base OS (the mark's variable with the Leaf layer) |
 | `xylem-setup.txt`, `authorized_keys` | [The setup file](#the-setup-file) | the base OS |
 | `/usr/sbin/xylem-ssh` | [SSH](#ssh-xylem-ssh) | the base OS |
+| `/usr/sbin/xylem-usb` | [ADB over the cable](#adb-over-the-cable-xylem-usb) | the base OS, after beta 1.1 |
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
 | `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
@@ -348,6 +349,31 @@ the frontend doesn't write them.
 
 `info` without one of its five keys is the OS's bug (`missing-info-key`).
 A frontend **must** ignore keys it doesn't know.
+
+## ADB over the cable: `xylem-usb`
+
+`/usr/sbin/xylem-usb adb` switches ADB, Android's debugging link, over the USB
+cable, beside the cable network. Without the file, the image has no ADB
+switch. It is off until someone turns it on.
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `xylem-usb adb on` | ADB on now and at every start | exit 0 once ADB is in the USB device; exit 1 with a message on stderr, and ADB stays off (no `/data`, USB storage mode, it didn't start) |
+| `xylem-usb adb off` | ADB off now and from the next start | exit 0; exit 1 with a message on stderr |
+| `xylem-usb adb status` | | `on` or `off`, the choice; exit 0 |
+| `xylem-usb adb boot` | the OS's own: ADB, if it's on | |
+
+- **ADB has no login.** Whoever has the other end of the cable is root. A
+  frontend **must** say so, and have the person confirm it, before it runs
+  `on`.
+- `on` and `off` take the cable off the computer and put it back, about a
+  second. Open SSH sessions over it go on.
+- ADB doesn't run in [USB storage mode](#usb-storage-mode). The choice is
+  kept, and applies again at the next normal start.
+- When ADB's daemon keeps failing, the OS leaves ADB out until the next start
+  or `on`, so the cable network stays. `status` says `on` then.
+- A user's own `ewdbd.conf` in `/data/xylem/ewdb/` takes the place of the one
+  the OS writes at every start.
 
 ## Wi-Fi and Bluetooth: `xylem-radio`
 
