@@ -51,6 +51,7 @@ pull request groups:
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
 | `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
+| `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` after beta 1.1 |
 
@@ -553,6 +554,68 @@ partition or the updater's state on `/data`.
 
 Without `/usr/sbin/xylem-update`, or when `info` says `slot=none`, the image
 takes no update files.
+
+### The release manifest
+
+Each xylem release on GitHub carries `xylem-update.json` beside its update
+files, so a frontend can tell what the release offers without downloading one.
+xylem's build writes it from the update files themselves. UTF-8 JSON, one
+object:
+
+| Field | Value |
+| --- | --- |
+| `schema` | `1` |
+| `product` | `xylem` |
+| `version` | the update files' `version` |
+| `build` | the update files' `build` |
+| `name` | optional: the update files' `name` |
+| `channel` | `stable` or `beta` |
+| `targets` | an object: `targets.BOARD.CHAIN` for each update file of the release, with the manifest's `board` and `chain` as keys |
+
+Each target:
+
+| Field | Value |
+| --- | --- |
+| `min_leaf_version` | optional: the oldest Leaf this OS runs with, as Leaf's own version (`1.0.0`, `1.0.0-beta.2`). Without it, any. |
+| `artifact.kind` | `xylem_xup` |
+| `artifact.name` | the update file's name, which is also the release asset's |
+| `artifact.size` | the file's size in bytes |
+| `artifact.sha256` | the file's SHA-256, in lowercase hex |
+| `artifact.manifest_sha256` | the SHA-256 of the file's `manifest` member, in lowercase hex: what the unit's history knows the file by |
+
+```json
+{
+  "schema": 1,
+  "product": "xylem",
+  "version": "0.2",
+  "build": "a1b2c3d",
+  "name": "beta 2",
+  "channel": "beta",
+  "targets": {
+    "mlp1": {
+      "mainline": {
+        "min_leaf_version": "1.0.0",
+        "artifact": {
+          "kind": "xylem_xup",
+          "name": "xylem-mlp1-mainline-0.2.xup",
+          "size": 110612480,
+          "sha256": "...",
+          "manifest_sha256": "..."
+        }
+      }
+    }
+  }
+}
+```
+
+- A frontend **must** ignore fields it doesn't know, and **must** leave alone a
+  manifest whose `schema` or `product` isn't the one above, and an artifact
+  whose `kind` it doesn't know.
+- A board or chain that isn't in `targets` has no update in that release.
+- The frontend finds the file among the release's assets by its exact `name`,
+  and checks its `size` and `sha256` before it puts it on the LEAF drive. The
+  manifest decides nothing on the unit: the OS makes every check in
+  [What the OS checks](#what-the-os-checks) on the file itself.
 
 ### `xylem-update`
 
