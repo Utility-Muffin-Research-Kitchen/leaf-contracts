@@ -52,7 +52,7 @@ pull request groups:
 | `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
-| the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` after beta 1.1 |
+| the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
 
 ## Conventions
 
@@ -73,13 +73,14 @@ partition. The OS mounts them before it starts the frontend.
 | Mount point | What it is | Promised |
 | --- | --- | --- |
 | `/mnt/sdcard` | the games partition, labeled `LEAF`: the frontend, games, saves | exFAT, made by the OS on the first start; read-write. Mounted as FAT (`utf8`, `shortname=mixed`) when someone has reformatted it as FAT. **Read-only** while a card repair holds it. |
-| `/data` | the OS's own state (SSH keys, radio and display choices, the USB storage mark) | ext4. The frontend writes there only at a path the OS hands it (`LEAF_XYLEM_USB_STORAGE_MARK`). |
+| `/data` | the OS's own state (SSH keys, radio and display choices, the USB storage and install request marks) | ext4. The frontend writes there only at a path the OS hands it (`LEAF_XYLEM_USB_STORAGE_MARK`, `LEAF_XYLEM_INSTALL_REQUEST`). |
 | `/roms` | the card in the second slot, when there is one: its first partition | exFAT, or FAT with UTF-8 names, or what the kernel finds. **Read-only** while a card repair holds it. |
 
 - The frontend is never started without `/mnt/sdcard` mounted. It can be
   started without `/data` (a card with no data partition): then
-  `LEAF_XYLEM_USB_STORAGE_MARK` is unset and the OS's commands that keep a
-  choice fail or keep it only until the next restart, as each section says.
+  `LEAF_XYLEM_USB_STORAGE_MARK` and `LEAF_XYLEM_INSTALL_REQUEST` are unset and
+  the OS's commands that keep a choice fail or keep it only until the next
+  restart, as each section says.
 - `/roms` can be mounted a few seconds after the frontend starts: the OS waits
   up to 5 s for a slow card in the background. A card put in after that, or
   after the frontend started, is the frontend's to mount at `/roms`. Board
@@ -239,6 +240,7 @@ What the OS sets when it starts the entry:
 | `HOME` | `/root` | always |
 | `LEAF_XYLEM_READY_FILE` | a file under `/run` the frontend creates once its launcher is up | always |
 | `LEAF_XYLEM_USB_STORAGE_MARK` | the [USB storage mark](#usb-storage-mode)'s path | `/data` is mounted |
+| `LEAF_XYLEM_INSTALL_REQUEST` | the [install request](#requesting-a-zip)'s path | `/data` is mounted |
 | `XDG_RUNTIME_DIR` | `/run/xylem/xdg`, the compositor's directory | always |
 | `WAYLAND_DISPLAY` | `wayland-1`, the compositor's socket in it | always |
 
@@ -609,7 +611,8 @@ file, every zip is newer. The running xylem takes a zip when the zip has no
 `min_xylem_version`, when `VERSION_ID` is `dev`, or when `VERSION_ID` is
 `min_xylem_version` or newer, number by number with a missing number counting
 as 0 (`0.10` is newer than `0.9`). A `min_xylem_version` that isn't numbers
-joined by dots is never met, but on `dev`.
+joined by dots is never met, except on `dev`, and a xylem whose own version
+can't be read takes no zip with `min_xylem_version`.
 
 Of the newer zips the running xylem takes, the OS installs the one with the
 highest `build`. Each zip:
@@ -619,7 +622,7 @@ highest `build`. Each zip:
 | installed | deletes it, with the `._` file a Mac leaves beside it |
 | the same `build` as the installed frontend | deletes it |
 | older | leaves it |
-| newer, but `min_xylem_version` is newer than the running xylem | leaves it as it is: not unpacked, not renamed. The screen and `xylem.log` say which xylem it needs, once a boot, and the installed frontend starts as it was. With none installed, that screen stays. |
+| newer, but `min_xylem_version` is newer than the running xylem | leaves it as it is: not unpacked, not renamed. The screen says which xylem it needs once per zip (name and size, remembered on `/data` for this xylem); later boots log it in `xylem.log` and start the installed frontend without waiting. With none installed, that screen stays across boots. |
 | without a release file for this board, with a `build` that isn't a number, or that doesn't unpack | renames it `NAME.failed`, so it isn't tried again |
 | more than the LEAF drive has room for | leaves it; the screen says how much room it needs |
 | still being copied (its size changes) | leaves it this time |
@@ -640,10 +643,32 @@ the update was refused or rolled back.
   made before the key do.
 - Images made before the key (beta 1 and beta 1.1) ignore it: there, a zip
   installs at the next start whichever xylem runs then.
-- A zip left for a newer xylem stays at the top of the LEAF drive, said at
-  every boot, until something takes it away. An update file that rolled
+- A zip left for a newer xylem stays at the top of the LEAF drive until
+  something takes it away: shown on the screen once (remembered on `/data`
+  by xylem version, name and size), then logged on later boots so the
+  installed frontend starts without waiting. An update file that rolled
   back is in the history and never applied again, and a refused one is
   renamed, so the xylem that zip needs may never come.
+
+### Requesting a zip
+
+To reinstall the same `build` or move to an older one, the frontend writes
+the zip's filename to the file named in `LEAF_XYLEM_INSTALL_REQUEST`, makes
+it durable (`fsync` the file and its directory), and restarts:
+
+- The file holds one line: the bare name of a zip at the top of the LEAF
+  drive (no `/`).
+- `/usr/sbin/leaf-install` removes the file before trying, whether the
+  install works or not, so it can never loop.
+- If the file is empty, invalid, or names a zip that isn't at the top of
+  the LEAF drive, it is removed and ignored, and normal selection runs.
+- The named zip still has to pass the `platform` and `min_xylem_version`
+  checks. If it fails `min_xylem_version`, the screen is shown even if that
+  zip was already remembered on `/data`.
+- When it passes, that zip alone is installed on this run, even if a newer
+  zip is also on the LEAF drive.
+- With `LEAF_XYLEM_INSTALL_REQUEST` unset (no `/data`, or an image before
+  the marker), the OS doesn't read a request file.
 
 ## Older names
 
