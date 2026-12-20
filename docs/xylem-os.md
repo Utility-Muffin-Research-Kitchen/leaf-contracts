@@ -622,7 +622,7 @@ highest `build`. Each zip:
 | installed | deletes it, with the `._` file a Mac leaves beside it |
 | the same `build` as the installed frontend | deletes it |
 | older | leaves it |
-| newer, but `min_xylem_version` is newer than the running xylem | leaves it as it is: not unpacked, not renamed. The screen says which xylem it needs once per zip (name and size, remembered on `/data` for this xylem); later boots log it in `xylem.log` and start the installed frontend without waiting. With none installed, that screen stays across boots. |
+| newer, but `min_xylem_version` is newer than the running xylem | leaves it as it is: not unpacked, not renamed. The screen says which xylem it needs once per zip (name and size, remembered on `/data` for this xylem; once a boot without `/data`); later boots log it in `xylem.log` and start the installed frontend without waiting. With none installed, that screen stays across boots. |
 | without a release file for this board, with a `build` that isn't a number, or that doesn't unpack | renames it `NAME.failed`, so it isn't tried again |
 | more than the LEAF drive has room for | leaves it; the screen says how much room it needs |
 | still being copied (its size changes) | leaves it this time |
@@ -656,17 +656,20 @@ To reinstall the same `build` or move to an older one, the frontend writes
 the zip's filename to the file named in `LEAF_XYLEM_INSTALL_REQUEST`, makes
 it durable (`fsync` the file and its directory), and restarts:
 
-- The file holds one line: the bare name of a zip at the top of the LEAF
-  drive (no `/`).
+- The file holds one line: the name of a Leaf zip for this board, as
+  [above](#installing-a-leaf-zip), at the top of the LEAF drive, without a
+  path.
 - `/usr/sbin/leaf-install` removes the file before trying, whether the
   install works or not, so it can never loop.
-- If the file is empty, invalid, or names a zip that isn't at the top of
-  the LEAF drive, it is removed and ignored, and normal selection runs.
+- If the file is empty, names anything else, or names a zip that isn't at the
+  top of the LEAF drive, it is removed and ignored, and normal selection runs.
 - The named zip still has to pass the `platform` and `min_xylem_version`
   checks. If it fails `min_xylem_version`, the screen is shown even if that
   zip was already remembered on `/data`.
 - When it passes, that zip alone is installed on this run, even if a newer
   zip is also on the LEAF drive.
+- A newer zip left at the top of the LEAF drive installs at the next start and
+  undoes a downgrade, so the frontend moves the others off the top first.
 - With `LEAF_XYLEM_INSTALL_REQUEST` unset (no `/data`, or an image before
   the marker), the OS doesn't read a request file.
 
