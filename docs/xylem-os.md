@@ -368,7 +368,8 @@ switch. It is off until someone turns it on.
   plugged into a computer or charger they don't trust, and have the person
   confirm it, before it runs `on`.
 - `on` and `off` take the cable off the computer and put it back, about a
-  second. Open SSH sessions over it go on.
+  second. Open SSH sessions over it go on with macOS. Windows ends them, since
+  its network adapter goes with the cable; a new session connects at once.
 - ADB doesn't run in [USB storage mode](#usb-storage-mode). The choice is
   kept, and applies again at the next normal start.
 - When ADB's daemon keeps failing, the OS leaves ADB out until the next start
