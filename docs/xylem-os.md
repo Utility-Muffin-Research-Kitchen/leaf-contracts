@@ -645,6 +645,13 @@ Each target:
 `info` without one of its five keys is the OS's bug (`missing-info-key`). A
 frontend **must** ignore keys it doesn't know.
 
+The unit's history is `/data/xylem/update/history`: one line per update file
+the OS is done with, `ID RESULT VERSION BUILD TIME`. `ID` is the SHA-256 of the
+file's `manifest` member, `manifest_sha256` in the release manifest, and
+`RESULT` is `confirmed`, `rolled-back` or `gave-up`. A frontend may read it, to
+leave out a release the OS would refuse and to say how an update ended. Before
+the first update there is no file.
+
 ## Installing a Leaf zip
 
 `/usr/sbin/leaf-install` installs the frontend from a zip at the top of the
