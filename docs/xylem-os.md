@@ -611,7 +611,14 @@ Each target:
 - A frontend **must** ignore fields it doesn't know, and **must** leave alone a
   manifest whose `schema` or `product` isn't the one above, and an artifact
   whose `kind` it doesn't know.
-- A board or chain that isn't in `targets` has no update in that release.
+- A release may carry every board or only some. A board or chain that isn't in
+  `targets` has no update in that release, so the frontend looks through the
+  releases and takes the highest `version` whose `targets` has its own board
+  and chain, not simply the newest release. Versions compare number by number,
+  a missing number counting as 0.
+- A frontend offers a `beta` release only to a unit whose owner chose betas.
+  A release counts as a beta when either `channel` or GitHub's pre-release flag
+  says so: if the two disagree, beta wins.
 - The frontend finds the file among the release's assets by its exact `name`,
   and checks its `size` and `sha256` before it puts it on the LEAF drive. The
   manifest decides nothing on the unit: the OS makes every check in
