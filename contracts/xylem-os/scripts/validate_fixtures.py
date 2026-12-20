@@ -248,15 +248,38 @@ def read_ssh_info(text: str) -> dict:
     return read_info(text, ("state", "running", "port", "keys", "fingerprint"))
 
 
+TEMPERATURE_MIN = 4000
+TEMPERATURE_MAX = 10000
+
+
+def read_temperature(value: str) -> int:
+    if not re.fullmatch(r"[0-9]+", value):
+        raise Rejected("bad-temperature")
+    k = int(value)
+    if not TEMPERATURE_MIN <= k <= TEMPERATURE_MAX:
+        raise Rejected("bad-temperature")
+    return k
+
+
 def read_display_info(text: str) -> dict:
     v = read_info(text, ("rates", "rate", "running"))
     rates = [int(r) for r in v["rates"].split()]
-    return {
+    got = {
         "rates": rates,
         "rate": v["rate"],
         "running": v["running"],
         "choice_offered": len(rates) >= 2,
+        "temperature_offered": "temperature" in v,
     }
+    # Colour temperature: both keys or neither. An image without the
+    # feature has neither, and a frontend shows no choice.
+    if "temperature" in v:
+        if "temperature-applied" not in v:
+            raise Rejected("missing-info-key")
+        got["temperature"] = read_temperature(v["temperature"])
+        applied = v["temperature-applied"]
+        got["temperature_applied"] = read_temperature(applied) if applied else None
+    return got
 
 
 def read_kmsgrab(case: dict) -> dict:

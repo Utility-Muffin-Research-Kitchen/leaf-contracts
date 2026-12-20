@@ -50,7 +50,7 @@ pull request groups:
 | `/usr/sbin/xylem-ssh` | [SSH](#ssh-xylem-ssh) | the base OS |
 | `/usr/sbin/xylem-usb` | [ADB over the cable](#adb-over-the-cable-xylem-usb) | the base OS, after beta 1.1 |
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
-| `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
+| `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
@@ -183,7 +183,7 @@ no execute bit (the LEAF drive is exFAT). It calls `ENTRY stop` to stop the
 frontend and `ENTRY status` from its own `status`.
 
 Before each start the OS has its compositor running: Weston, with the kiosk
-shell, at the refresh rate [`xylem-display`](#refresh-rate-xylem-display)
+shell, at the refresh rate [`xylem-display`](#the-panel-xylem-display)
 gives it. Its socket is `/run/xylem/xdg/wayland-1`, and the OS hands the
 frontend its place in `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY`.
 
@@ -418,17 +418,19 @@ available, and the sound server's Bluetooth modules loaded when the sound
 server runs. A connected audio device is a PulseAudio sink whose name starts
 `bluez_sink.`. There is no BlueALSA.
 
-## Refresh rate: `xylem-display`
+## The panel: `xylem-display`
 
-`/usr/sbin/xylem-display` sets the panel's refresh rate. Without the file, the
-image offers no choice.
+`/usr/sbin/xylem-display` sets the panel's refresh rate and its colour
+temperature. Without the file, the image offers neither.
 
 | Command | Does | Answers |
 | --- | --- | --- |
 | `xylem-display rates` | | the rates offered in Hz, low to high, on one line (`60 100 120`); nothing on a board that offers no choice; exit 0 |
 | `xylem-display rate` | | the rate chosen, or the panel's own until one is; nothing on a board that offers no choice; exit 0 |
 | `xylem-display rate HZ` | chooses HZ: kept on `/data`, and the compositor restarted at it when `/etc/init.d/leaf` runs it (`leaf weston-restart`) | exit 0; exit 1 with a message on stderr when HZ isn't offered, there's no `/data`, the choice can't be written, or the compositor didn't come back at HZ |
-| `xylem-display info` | | three lines: `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was); exit 0 |
+| `xylem-display temperature` | | the colour temperature chosen, in kelvin, one line: `6500` until one is; exit 0 |
+| `xylem-display temperature K` | chooses K, a whole number from 4000 to 10000; 6500 is no correction. Kept on `/data`, and put on the panel by the running compositor at once, its clients untouched; a compositor started later applies it at its start | exit 0 once the panel shows it, or at once when no compositor runs; exit 1 with a message on stderr when K isn't a whole number in range, there's no `/data`, the choice can't be written, or a running compositor didn't apply it within 1 s |
+| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows; empty when it has corrected nothing); exit 0 |
 | `xylem-display weston-ini` | the compositor's start: writes its configuration at the chosen rate and prints the file's path | |
 
 - A board offers a choice when `rates` lists two or more rates.
@@ -439,8 +441,19 @@ image offers no choice.
   the frontend starts them again.
 - A choice the board doesn't offer (from another board's card, or an older
   image) reads as the panel's own rate.
-- `info` without one of its three keys is the OS's bug
-  (`missing-info-key`). A frontend **must** ignore keys it doesn't know.
+- Colour temperature corrects only the panel the compositor draws the
+  frontend on (`XYLEM_TOP_CONNECTOR`), through the display's gamma table:
+  `kmsgrab` reads the picture before it, so screenshots stay uncorrected.
+  `temperature K` doesn't touch the compositor's clients. The choice holds
+  over sleep, compositor restarts and reboots.
+- An image offers colour temperature when `info` has `temperature=`. An
+  image from before it has neither temperature key; a frontend shows no
+  choice there.
+- `info` without `rates=`, `rate=` or `running=`, or with `temperature=` but
+  without `temperature-applied=`, is the OS's bug (`missing-info-key`); one
+  whose `temperature=` or non-empty `temperature-applied=` isn't a whole
+  number from 4000 to 10000 too (`bad-temperature`). A frontend **must**
+  ignore keys it doesn't know.
 
 ## Reading the screen: `kmsgrab`
 

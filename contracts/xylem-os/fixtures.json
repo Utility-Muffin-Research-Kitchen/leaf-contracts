@@ -389,13 +389,15 @@
       ]
     },
     "display-info": {
-      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates.",
+      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates. `temperature_offered` is true when the image offers colour temperature; `temperature_applied` is null when the running compositor corrected nothing.",
       "reasons": [
-        "missing-info-key"
+        "missing-info-key",
+        "bad-temperature"
       ],
       "cases": [
         {
           "name": "three-rates",
+          "note": "An image from before colour temperature: no temperature keys, so no choice.",
           "text": "rates=60 100 120\nrate=120\nrunning=120\n",
           "expect": {
             "rates": [
@@ -405,8 +407,48 @@
             ],
             "rate": "120",
             "running": "120",
-            "choice_offered": true
+            "choice_offered": true,
+            "temperature_offered": false
           }
+        },
+        {
+          "name": "temperature-applied",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=5000\ntemperature-applied=5000\n",
+          "expect": {
+            "temperature_offered": true,
+            "temperature": 5000,
+            "temperature_applied": 5000
+          }
+        },
+        {
+          "name": "temperature-neutral-nothing-applied",
+          "note": "6500 is no correction; a compositor that started at it has corrected nothing.",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\n",
+          "expect": {
+            "choice_offered": false,
+            "temperature_offered": true,
+            "temperature": 6500,
+            "temperature_applied": null
+          }
+        },
+        {
+          "name": "temperature-chosen-no-compositor",
+          "note": "Chosen while no compositor runs: the next one applies it at its start.",
+          "text": "rates=60 100 120\nrate=60\nrunning=\ntemperature=4500\ntemperature-applied=\n",
+          "expect": {
+            "temperature": 4500,
+            "temperature_applied": null
+          }
+        },
+        {
+          "name": "temperature-out-of-range",
+          "reason": "bad-temperature",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=12000\ntemperature-applied=\n"
+        },
+        {
+          "name": "temperature-without-applied",
+          "reason": "missing-info-key",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=5000\n"
         },
         {
           "name": "no-choice",
