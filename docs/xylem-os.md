@@ -611,6 +611,9 @@ Each target:
 - A frontend **must** ignore fields it doesn't know, and **must** leave alone a
   manifest whose `schema` or `product` isn't the one above, and an artifact
   whose `kind` it doesn't know.
+- All boards share one version line: a `version` is the same release on every
+  board. A release that leaves a board out leaves a gap in what that board sees,
+  and its next one is simply higher.
 - A release may carry every board or only some. A board or chain that isn't in
   `targets` has no update in that release, so the frontend looks through the
   releases and takes the highest `version` whose `targets` has its own board
