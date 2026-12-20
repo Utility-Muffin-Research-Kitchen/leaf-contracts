@@ -364,8 +364,9 @@ switch. It is off until someone turns it on.
 | `xylem-usb adb boot` | the OS's own: ADB, if it's on | |
 
 - **ADB has no login.** Whoever has the other end of the cable is root. A
-  frontend **must** say so, and have the person confirm it, before it runs
-  `on`.
+  frontend **must** say so, and that ADB should be off before the unit is
+  plugged into a computer or charger they don't trust, and have the person
+  confirm it, before it runs `on`.
 - `on` and `off` take the cable off the computer and put it back, about a
   second. Open SSH sessions over it go on.
 - ADB doesn't run in [USB storage mode](#usb-storage-mode). The choice is
@@ -373,7 +374,9 @@ switch. It is off until someone turns it on.
 - When ADB's daemon keeps failing, the OS leaves ADB out until the next start
   or `on`, so the cable network stays. `status` says `on` then.
 - A user's own `ewdbd.conf` in `/data/xylem/ewdb/` takes the place of the one
-  the OS writes at every start.
+  the OS writes at every start: the whole file, not only the lines it has. So
+  start from a copy of `/run/xylem/ewdbd.conf`. Without its `keep_bus = true`,
+  the cable network goes down whenever ADB's daemon restarts.
 
 ## Wi-Fi and Bluetooth: `xylem-radio`
 
