@@ -52,8 +52,8 @@ pull request groups:
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
 | `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
-| `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every image with the Leaf layer has |
-| `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every image with the Leaf layer has |
+| `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
+| `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
@@ -475,9 +475,9 @@ treats it as a failure.
 
 ## Programs the root holds
 
-Every image that starts the frontend has Python and can run 32-bit ARM
-programs, as below. An image built without the frontend (xylem's `LEAF=0`)
-starts nothing this contract covers, and may have neither.
+Every release image that starts the frontend has Python and can run 32-bit
+ARM programs, as below. A development image (`VERSION_ID` `dev`) and an image
+built without the frontend (xylem's `LEAF=0`) may have neither.
 
 A root without one of these is the OS's bug: no `/usr/bin/python3`
 (`missing-python`), no `ssl` or `sqlite3` module (`missing-python-module`),

@@ -810,7 +810,7 @@
       ]
     },
     "image-root": {
-      "$comment": "Files of a root, each with its leading /: what \"Programs the root holds\" promises on an image that starts the frontend. `paths_from` takes another case's files, less `drop`, plus `add`. The first case lists the promised files of a release root built on 2026-12-21 (xylem 4272565, MLP1), with a few others beside them.",
+      "$comment": "Files of a root, each with its leading /: what \"Programs the root holds\" promises on a release image that starts the frontend. `paths_from` takes another case's files, less `drop`, plus `add`. The first case lists the promised files of a release root built on 2026-12-21 (xylem 4272565, MLP1), with a few others beside them.",
       "reasons": [
         "missing-python",
         "missing-python-module",
