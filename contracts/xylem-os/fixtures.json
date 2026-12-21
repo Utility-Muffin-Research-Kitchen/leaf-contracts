@@ -389,7 +389,7 @@
       ]
     },
     "display-info": {
-      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates. `temperature_offered` is true when the image offers colour temperature; `temperature_applied` is null when the running compositor corrected nothing.",
+      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates. `temperature_offered` is true when the image offers colour temperature; `temperature_applied` is null or 6500 when the running compositor corrected nothing, and null while no compositor runs.",
       "reasons": [
         "missing-info-key",
         "bad-temperature"
@@ -429,6 +429,15 @@
             "temperature_offered": true,
             "temperature": 6500,
             "temperature_applied": null
+          }
+        },
+        {
+          "name": "temperature-neutral-chosen",
+          "note": "6500 chosen on a compositor that never had a table: it answers 6500, which is no correction too.",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=6500\n",
+          "expect": {
+            "temperature": 6500,
+            "temperature_applied": 6500
           }
         },
         {
