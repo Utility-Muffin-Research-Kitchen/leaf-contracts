@@ -52,6 +52,7 @@ pull request groups:
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
 | `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
+| `/usr/sbin/xylem-video` | [Video decoding](#video-decoding-xylem-video) | the base OS, after beta 1.1 |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
@@ -457,6 +458,35 @@ LoongOS's tool of the same name does. Root only.
 buffer isn't linear, or its format isn't XRGB8888 or ARGB8888. An exit 0
 with no `size=` line on stderr is the OS's bug (`no-size-line`); a frontend
 treats it as a failure.
+
+## Video decoding: `xylem-video`
+
+`/usr/sbin/xylem-video` loads the hardware video decoder drivers. Without the
+file, the image has no hardware video decoding.
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `xylem-video on` | loads both decoder drivers and waits for both decoders to appear; returns at once when already on | exit 0; exit 1 with a message on stderr naming what is missing if either isn't there within 2 s |
+| `xylem-video status` | | one line: `on` (both decoders are there) or `off`; exit 0 |
+
+- The frontend loads no modules itself. A player runs `on` before it looks for
+  a decoder, each time it starts: the choice isn't kept, and nothing is loaded
+  at boot. The drivers stay loaded until the unit restarts.
+- After `on` the decoders are V4L2 stateless decoders (the request API), each
+  a `/dev/videoN` with a `/dev/mediaN`. The numbers aren't fixed. A player
+  finds a decoder by its driver name (`VIDIOC_QUERYCAP`'s `driver`) and the
+  formats it lists:
+
+  | Driver | Decodes |
+  | --- | --- |
+  | `rkvdec` | H.264, and HEVC Main and Main 10, up to 4096x2304 |
+  | `hantro-vpu` | H.264 and MPEG-2 up to 1920x1088, and VP8 up to 3840x2160 |
+
+- A player **must** play without a decoder too (decode on the CPU): when the
+  file is missing, when `on` exits 1, and for a stream the decoders refuse.
+  After an exit 1 one of the two may still be usable.
+- A `status` answer other than `on` or `off` is the OS's bug
+  (`unknown-video-status`); a frontend treats it as `off`.
 
 ## The update file
 

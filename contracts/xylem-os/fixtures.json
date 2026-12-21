@@ -354,6 +354,33 @@
         }
       ]
     },
+    "video-status": {
+      "$comment": "stdout of `xylem-video status`.",
+      "reasons": [
+        "unknown-video-status"
+      ],
+      "cases": [
+        {
+          "name": "on",
+          "text": "on\n",
+          "expect": {
+            "status": "on"
+          }
+        },
+        {
+          "name": "off",
+          "text": "off\n",
+          "expect": {
+            "status": "off"
+          }
+        },
+        {
+          "name": "none",
+          "reason": "unknown-video-status",
+          "text": "none\n"
+        }
+      ]
+    },
     "ssh-info": {
       "$comment": "stdout of `xylem-ssh info`.",
       "reasons": [
