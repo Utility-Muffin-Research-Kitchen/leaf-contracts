@@ -52,6 +52,8 @@ pull request groups:
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
 | `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
+| `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every image with the Leaf layer has |
+| `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every image with the Leaf layer has |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
@@ -470,6 +472,60 @@ LoongOS's tool of the same name does. Root only.
 buffer isn't linear, or its format isn't XRGB8888 or ARGB8888. An exit 0
 with no `size=` line on stderr is the OS's bug (`no-size-line`); a frontend
 treats it as a failure.
+
+## Programs the root holds
+
+Every image that starts the frontend has Python and can run 32-bit ARM
+programs, as below. An image built without the frontend (xylem's `LEAF=0`)
+starts nothing this contract covers, and may have neither.
+
+A root without one of these is the OS's bug: no `/usr/bin/python3`
+(`missing-python`), no `ssl` or `sqlite3` module (`missing-python-module`),
+no CA certificates in `/etc/ssl/certs` (`missing-ca-certificates`), no
+`/lib/ld-linux-armhf.so.3` (`missing-32-bit-loader`), or one of the
+libraries below missing from `/usr/lib32` (`missing-32-bit-library`).
+
+### Python
+
+`/usr/bin/python3` is Python 3 with its standard library.
+
+- Which Python 3 it is isn't promised (3.14 on today's images). A program
+  that needs a newer one brings its own.
+- The standard library is all there apart from the modules that need a
+  library the OS leaves out: `curses`, `readline`, `tkinter`, `dbm.gnu` and
+  `dbm.ndbm`.
+- `sqlite3` works, and so does `ssl`: `ssl.create_default_context()` checks
+  certificates against the OS's own, in `/etc/ssl/certs`, so `urllib.request`
+  reaches HTTPS sites with nothing set up first.
+- There's no `pip`. A program keeps the packages it needs in its own folder
+  and puts that on `sys.path` or `PYTHONPATH`. It **must not** install into
+  the OS's Python.
+
+### 32-bit programs
+
+A 32-bit ARM program (armhf: hard-float, EABI) runs when it names
+`/lib/ld-linux-armhf.so.3` as its interpreter, as armhf toolchains do, or
+when it is started through that loader. The loader finds the libraries in
+`/usr/lib32` by itself: no `LD_LIBRARY_PATH` is needed.
+
+These are in `/usr/lib32`, by soname:
+
+| Library | Sonames |
+| --- | --- |
+| glibc | `ld-linux-armhf.so.3`, `libc.so.6`, `libm.so.6`, `libdl.so.2`, `libpthread.so.0`, `librt.so.1`, `libresolv.so.2`, `libutil.so.1` |
+| GCC's runtime | `libstdc++.so.6`, `libgcc_s.so.1` |
+| the GPU | `libEGL.so.1`, `libGLESv1_CM.so.1`, `libGLESv2.so.2`, `libgbm.so.1` |
+| SDL 2 | `libSDL2-2.0.so.0` |
+| sound | `libasound.so.2`, `libpulse.so.0` |
+| fonts and keyboard maps | `libfreetype.so.6`, `libxkbcommon.so.0` |
+
+- Each comes with the libraries it needs itself.
+- Only the soname is promised, not a version beyond it.
+- EGL, GLES and GBM are the Mali driver's. There's no 32-bit Mesa.
+- Anything else in `/usr/lib32` may change or go. A program **must not**
+  count on it, and brings the libraries the table doesn't name.
+- `libpulse` plays through the OS's sound server, whose socket is under
+  [Not described yet](#not-described-yet).
 
 ## The update file
 

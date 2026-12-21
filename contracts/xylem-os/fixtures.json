@@ -808,6 +808,166 @@
           "text": "slot=a\nversion=0.1.1\nbuild=b73b9a7\nstate=none\n"
         }
       ]
+    },
+    "image-root": {
+      "$comment": "Files of a root, each with its leading /: what \"Programs the root holds\" promises on an image that starts the frontend. `paths_from` takes another case's files, less `drop`, plus `add`. The first case lists the promised files of a release root built on 2026-12-21 (xylem 4272565, MLP1), with a few others beside them.",
+      "reasons": [
+        "missing-python",
+        "missing-python-module",
+        "missing-ca-certificates",
+        "missing-32-bit-loader",
+        "missing-32-bit-library"
+      ],
+      "cases": [
+        {
+          "name": "release-root",
+          "paths": [
+            "/etc/ssl/certs/002c0b4f.0",
+            "/etc/ssl/certs/ca-certificates.crt",
+            "/lib/ld-linux-armhf.so.3",
+            "/usr/bin/python3",
+            "/usr/lib/python3.14/lib-dynload/_ctypes.cpython-314-aarch64-linux-gnu.so",
+            "/usr/lib/python3.14/lib-dynload/_sqlite3.cpython-314-aarch64-linux-gnu.so",
+            "/usr/lib/python3.14/lib-dynload/_ssl.cpython-314-aarch64-linux-gnu.so",
+            "/usr/lib/python3.14/lib-dynload/zlib.cpython-314-aarch64-linux-gnu.so",
+            "/usr/lib32/ld-linux-armhf.so.3",
+            "/usr/lib32/libEGL.so.1",
+            "/usr/lib32/libGLESv1_CM.so.1",
+            "/usr/lib32/libGLESv2.so.2",
+            "/usr/lib32/libSDL2-2.0.so.0",
+            "/usr/lib32/libSDL2_mixer-2.0.so.0",
+            "/usr/lib32/libasound.so.2",
+            "/usr/lib32/libc.so.6",
+            "/usr/lib32/libdl.so.2",
+            "/usr/lib32/libfreetype.so.6",
+            "/usr/lib32/libgbm.so.1",
+            "/usr/lib32/libgcc_s.so.1",
+            "/usr/lib32/libm.so.6",
+            "/usr/lib32/libpthread.so.0",
+            "/usr/lib32/libpulse.so.0",
+            "/usr/lib32/libresolv.so.2",
+            "/usr/lib32/librt.so.1",
+            "/usr/lib32/libstdc++.so.6",
+            "/usr/lib32/libutil.so.1",
+            "/usr/lib32/libxkbcommon.so.0",
+            "/usr/lib32/mali/libmali.so.1"
+          ],
+          "expect": {
+            "python": "python3.14",
+            "lib32": 19
+          }
+        },
+        {
+          "name": "another-python-3",
+          "note": "Which Python 3 it is isn't promised.",
+          "paths_from": "release-root",
+          "drop": [
+            "/usr/lib/python3.14/lib-dynload/_ctypes.cpython-314-aarch64-linux-gnu.so",
+            "/usr/lib/python3.14/lib-dynload/_sqlite3.cpython-314-aarch64-linux-gnu.so",
+            "/usr/lib/python3.14/lib-dynload/_ssl.cpython-314-aarch64-linux-gnu.so",
+            "/usr/lib/python3.14/lib-dynload/zlib.cpython-314-aarch64-linux-gnu.so"
+          ],
+          "add": [
+            "/usr/lib/python3.15/lib-dynload/_ctypes.cpython-315-aarch64-linux-gnu.so",
+            "/usr/lib/python3.15/lib-dynload/_sqlite3.cpython-315-aarch64-linux-gnu.so",
+            "/usr/lib/python3.15/lib-dynload/_ssl.cpython-315-aarch64-linux-gnu.so",
+            "/usr/lib/python3.15/lib-dynload/zlib.cpython-315-aarch64-linux-gnu.so"
+          ],
+          "expect": {
+            "python": "python3.15"
+          }
+        },
+        {
+          "name": "other-32-bit-libraries-gone",
+          "note": "Only the named libraries are promised.",
+          "paths_from": "release-root",
+          "drop": [
+            "/usr/lib32/libSDL2_mixer-2.0.so.0"
+          ],
+          "expect": {
+            "lib32": 19
+          }
+        },
+        {
+          "name": "no-python",
+          "reason": "missing-python",
+          "paths_from": "release-root",
+          "drop": [
+            "/usr/bin/python3"
+          ]
+        },
+        {
+          "name": "python-without-ssl",
+          "reason": "missing-python-module",
+          "paths_from": "release-root",
+          "drop": [
+            "/usr/lib/python3.14/lib-dynload/_ssl.cpython-314-aarch64-linux-gnu.so"
+          ]
+        },
+        {
+          "name": "python-without-sqlite3",
+          "reason": "missing-python-module",
+          "paths_from": "release-root",
+          "drop": [
+            "/usr/lib/python3.14/lib-dynload/_sqlite3.cpython-314-aarch64-linux-gnu.so"
+          ]
+        },
+        {
+          "name": "no-ca-certificates",
+          "reason": "missing-ca-certificates",
+          "paths_from": "release-root",
+          "drop": [
+            "/etc/ssl/certs/002c0b4f.0",
+            "/etc/ssl/certs/ca-certificates.crt"
+          ]
+        },
+        {
+          "name": "no-32-bit-loader",
+          "reason": "missing-32-bit-loader",
+          "paths_from": "release-root",
+          "drop": [
+            "/lib/ld-linux-armhf.so.3"
+          ]
+        },
+        {
+          "name": "32-bit-root-without-libpulse",
+          "reason": "missing-32-bit-library",
+          "paths_from": "release-root",
+          "drop": [
+            "/usr/lib32/libpulse.so.0"
+          ]
+        },
+        {
+          "name": "no-32-bit-root",
+          "note": "An image built without the 32-bit root (xylem's LIB32=0) has neither the loader nor /usr/lib32.",
+          "reason": "missing-32-bit-loader",
+          "paths_from": "release-root",
+          "drop": [
+            "/lib/ld-linux-armhf.so.3",
+            "/usr/lib32/ld-linux-armhf.so.3",
+            "/usr/lib32/libEGL.so.1",
+            "/usr/lib32/libGLESv1_CM.so.1",
+            "/usr/lib32/libGLESv2.so.2",
+            "/usr/lib32/libSDL2-2.0.so.0",
+            "/usr/lib32/libSDL2_mixer-2.0.so.0",
+            "/usr/lib32/libasound.so.2",
+            "/usr/lib32/libc.so.6",
+            "/usr/lib32/libdl.so.2",
+            "/usr/lib32/libfreetype.so.6",
+            "/usr/lib32/libgbm.so.1",
+            "/usr/lib32/libgcc_s.so.1",
+            "/usr/lib32/libm.so.6",
+            "/usr/lib32/libpthread.so.0",
+            "/usr/lib32/libpulse.so.0",
+            "/usr/lib32/libresolv.so.2",
+            "/usr/lib32/librt.so.1",
+            "/usr/lib32/libstdc++.so.6",
+            "/usr/lib32/libutil.so.1",
+            "/usr/lib32/libxkbcommon.so.0",
+            "/usr/lib32/mali/libmali.so.1"
+          ]
+        }
+      ]
     }
   }
 }
