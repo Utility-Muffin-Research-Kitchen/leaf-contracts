@@ -78,7 +78,7 @@ partition. The OS mounts them before it starts the frontend.
 | --- | --- | --- |
 | `/mnt/sdcard` | the games partition, labeled `LEAF`: the frontend, games, saves | exFAT, made by the OS on the first start; read-write. Mounted as FAT (`utf8`, `shortname=mixed`) when someone has reformatted it as FAT. **Read-only** while a card repair holds it. |
 | `/data` | the OS's own state (SSH keys, radio and display choices, the USB storage and install request marks) | ext4. The frontend writes there only at a path the OS hands it (`LEAF_XYLEM_USB_STORAGE_MARK`, `LEAF_XYLEM_INSTALL_REQUEST`). |
-| `/roms` | the card in the second slot, when there is one: its first partition | exFAT, or FAT with UTF-8 names, or what the kernel finds. **Read-only** while a card repair holds it. |
+| `/roms` | the card in the second slot, when there is one: its first partition, or the whole card when it has no partitions | exFAT, or FAT with UTF-8 names, or, in a partition, what the kernel finds. **Read-only** while a card repair holds it. |
 
 - The frontend is never started without `/mnt/sdcard` mounted. It can be
   started without `/data` (a card with no data partition): then
@@ -87,7 +87,8 @@ partition. The OS mounts them before it starts the frontend.
   restart, as each section says.
 - `/roms` can be mounted a few seconds after the frontend starts: the OS waits
   up to 5 s for a slow card in the background. A card put in after that, or
-  after the frontend started, is the frontend's to mount at `/roms`. Board
+  after the frontend started, is the frontend's to mount at `/roms`, by the
+  same rule: the first partition, or the whole card when it has none. Board
   files name the slot (`XYLEM_ROMS_MMC`); a board without one has no `/roms`.
 - When init shuts the unit down, it stops the frontend first, then unmounts
   `/mnt/sdcard`, `/roms` and `/data`. A games partition left dirty is checked
