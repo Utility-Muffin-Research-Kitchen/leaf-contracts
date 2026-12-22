@@ -1080,10 +1080,32 @@ for Leaf's own OS (xylem) on that board; `<board>` alone stays the package for
 stock firmware. This holds in both lanes. Clients select a package by exact
 platform, so a stock client never selects a `-xylem` package.
 
-An app or content pak may not list both `<board>` and `<board>-xylem`. The
-stock and xylem builds of a pak ship under separate ids, so neither can update
-an install into the other. The publication validator refuses an entry that
-lists both.
+One id covers both builds: an entry may list `<board>` and `<board>-xylem`
+side by side. A xylem client then takes the `-xylem` package and passes over the
+one for the board alone. Without a `-xylem` package it takes the board's own.
+
+In an entry that has both kinds:
+
+- **The entry's `version` belongs to the packages without `-xylem`.** Stock
+  clients refuse the whole catalog when their package's version differs from it.
+- **A `-xylem` package has versions of its own.** Its legacy fields, history and
+  floor follow the rules of its lane, checked against its own `versions[]`. A
+  client doesn't compare them with the entry's `version`. Stock's package can stay
+  at an old floor, or get no more releases, while xylem's goes on.
+- **The newest `-xylem` version is higher than every version of the same
+  board's own package.** A client compares only version numbers, so this is what
+  makes the xylem build an update where the board's own package is already
+  installed. The publication validator checks it.
+
+An entry with only `-xylem` packages has one version for all of them, like any
+other entry.
+
+Leaf before 1.0 on xylem (the betas) compares the versions of `-xylem` packages
+with the entry's too, and refuses the catalog when they differ. Stock Leaf
+never looks at them.
+
+PortMaster had two ids before this rule (`org.umrk.portmaster` and
+`org.umrk.portmaster-xylem`) and keeps them, since published history can't move.
 
 ### Why a new lane and not `kind` on `apps[]`
 
