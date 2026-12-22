@@ -261,6 +261,36 @@ def read_temperature(value: str) -> int:
     return k
 
 
+HDMI_KEYS = ("hdmi-connected", "hdmi-active", "hdmi-mode", "hdmi-picture")
+HDMI_WORDS = ("off", "tv", "both")
+
+
+def read_hdmi(v: dict) -> dict:
+    """The five hdmi keys. hdmi-active may trail the choice and the plug for
+    a moment, so they aren't checked against each other; it and hdmi-mode
+    are one answer, so they are."""
+    if any(key not in v for key in HDMI_KEYS):
+        raise Rejected("missing-info-key")
+    active, mode = v["hdmi-active"], v["hdmi-mode"]
+    if v["hdmi"] not in HDMI_WORDS or active not in HDMI_WORDS or v["hdmi-connected"] not in ("0", "1"):
+        raise Rejected("bad-hdmi")
+    if v["hdmi-picture"] not in ("on", "off"):
+        raise Rejected("bad-hdmi")
+    m = re.fullmatch(r"([1-9][0-9]*)x([1-9][0-9]*)@([1-9][0-9]*)", mode)
+    if (active == "off" and mode) or (active != "off" and not m):
+        raise Rejected("bad-hdmi")
+    return {
+        "hdmi": v["hdmi"],
+        "hdmi_connected": v["hdmi-connected"] == "1",
+        "hdmi_active": active,
+        "hdmi_mode": [int(n) for n in m.groups()] if m else None,
+        # A panel that was off for a TV stays off with the picture, also when
+        # the TV has gone: "on" is only sure with the picture on
+        "panel_on": active != "tv",
+        "picture_on": v["hdmi-picture"] == "on",
+    }
+
+
 def read_display_info(text: str) -> dict:
     v = read_info(text, ("rates", "rate", "running"))
     rates = [int(r) for r in v["rates"].split()]
@@ -270,6 +300,7 @@ def read_display_info(text: str) -> dict:
         "running": v["running"],
         "choice_offered": len(rates) >= 2,
         "temperature_offered": "temperature" in v,
+        "hdmi_offered": "hdmi" in v,
     }
     # Colour temperature: both keys or neither. An image without the
     # feature has neither, and a frontend shows no choice.
@@ -279,6 +310,14 @@ def read_display_info(text: str) -> dict:
         got["temperature"] = read_temperature(v["temperature"])
         applied = v["temperature-applied"]
         got["temperature_applied"] = read_temperature(applied) if applied else None
+    # A TV: all five keys or none
+    if "hdmi" in v:
+        got.update(read_hdmi(v))
+    # The rate a client's frames follow, for a frontend that tells a program
+    got["client_rate"] = int(v["running"]) if v["running"] else None
+    if got.get("hdmi_mode"):
+        tv = got["hdmi_mode"][2]
+        got["client_rate"] = max(tv, got["client_rate"] or tv) if got["panel_on"] else tv
     return got
 
 

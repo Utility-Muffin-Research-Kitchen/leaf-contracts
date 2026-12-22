@@ -50,7 +50,7 @@ pull request groups:
 | `/usr/sbin/xylem-ssh` | [SSH](#ssh-xylem-ssh) | the base OS |
 | `/usr/sbin/xylem-usb` | [ADB over the cable](#adb-over-the-cable-xylem-usb) | the base OS, after beta 1.1 |
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
-| `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS |
+| `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS; `hdmi` after xylem 0.3 |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
 | `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
 | `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
@@ -119,12 +119,14 @@ keys are added in later versions of this contract.
 | `XYLEM_BOARD` | the board's id: `mlp1`, `rgdsplus` | lowercase letters and digits. The name a frontend's files for this board go under, and the board part of a `BOARD-xylem` platform id (`STORE-CONTENT-1`). |
 | `XYLEM_ROMS_MMC` | the second card slot's controller, as the kernel's platform device name (`fe2c0000.mmc`) | empty when the board has no second slot. The slot's card is under `/sys/bus/platform/devices/VALUE/mmc_host/`. |
 | `XYLEM_TOP_CONNECTOR` | the DRM connector of the panel the OS's compositor uses (`DSI-2`) | not empty |
+| `XYLEM_HDMI_CONNECTOR` | the DRM connector of the HDMI port a TV goes in (`HDMI-A-1`) | missing on a board with no HDMI port, and on an image from before it; empty means the same. It's for the OS's own commands: a frontend asks `xylem-display info` ([A TV](#a-tv-on-the-hdmi-port)). |
 | `XYLEM_PA_CARDS` | the ALSA cards the sound server waits for, by id, space-separated (`aw88166 rk817hp`) | not empty |
 | `XYLEM_SPLASH_TURN` | `1` when the panel is portrait and the boot picture is turned a quarter turn | `1` or empty, written bare |
 | `XYLEM_CABLE` | the USB cable network's number NN: the unit is `10.NN.0.1`, the computer `10.NN.0.2` | 60 to 99. The board's default: a unit's setup file can change it (`cable=`). |
 | `XYLEM_USB_PORT` | how the OS's screens name the port a computer's cable goes in (`port marked DC/USB`) | not empty; reads after "the" in a sentence |
 
-Every key in the table is present in every board file.
+Every key in the table except `XYLEM_HDMI_CONNECTOR` is present in every
+board file.
 
 A board file that breaks a rule above is the OS's bug. The reasons, in the
 fixtures:
@@ -423,8 +425,9 @@ server runs. A connected audio device is a PulseAudio sink whose name starts
 
 ## The panel: `xylem-display`
 
-`/usr/sbin/xylem-display` sets the panel's refresh rate and its colour
-temperature. Without the file, the image offers neither.
+`/usr/sbin/xylem-display` sets the panel's refresh rate, its colour
+temperature and what a TV on the HDMI port does. Without the file, the image
+offers none of them.
 
 | Command | Does | Answers |
 | --- | --- | --- |
@@ -433,7 +436,11 @@ temperature. Without the file, the image offers neither.
 | `xylem-display rate HZ` | chooses HZ: kept on `/data`, and the compositor restarted at it when `/etc/init.d/leaf` runs it (`leaf weston-restart`) | exit 0; exit 1 with a message on stderr when HZ isn't offered, there's no `/data`, the choice can't be written, or the compositor didn't come back at HZ |
 | `xylem-display temperature` | | the colour temperature chosen, in kelvin, one line: `6500` until one is; exit 0 |
 | `xylem-display temperature K` | chooses K, a whole number from 4000 to 10000; 6500 is no correction. Kept on `/data`, and put on the panel by the running compositor at once, its clients untouched; a compositor started later applies it at its start | exit 0 once the panel shows it, or at once when no compositor runs; exit 1 with a message on stderr when K isn't a whole number in range, there's no `/data`, the choice can't be written, or a running compositor didn't apply it within 1 s |
-| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs); exit 0 |
+| `xylem-display hdmi` | | what a TV does, as chosen, one line: `off`, `tv` or `both`; `tv` until one is chosen; nothing on a board with no HDMI port; exit 0 |
+| `xylem-display hdmi off\|tv\|both` | chooses: kept on `/data`, and taken by the running compositor at once, its clients untouched; a compositor started later takes it at its start | exit 0 once the running compositor has taken it, or at once when none runs: the screens follow a moment after; exit 1 with a message on stderr when it's another word, the board has no HDMI port, there's no `/data`, the choice can't be written, or a running compositor didn't take it within 1 s |
+| `xylem-display hdmi-picture` | | `on`, or `off` while the TV's picture is off, one line; nothing on a board with no HDMI port; exit 0 |
+| `xylem-display hdmi-picture on\|off` | turns the TV's picture off for now, and on again: with it off the TV gets no signal and the OS turns no screen on. Not a choice and not kept: a compositor starts with it on | exit 0 once the running compositor has taken it, or at once when none runs: the TV follows a moment after; exit 1 with a message on stderr when it's another word, the board has no HDMI port, or a running compositor didn't take it within 1 s |
+| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs), and on a board with an HDMI port, on an image that offers it, `hdmi=` (as `hdmi`), `hdmi-connected=` (`1` with a TV in the port, else `0`; always `0` while the choice is `off`), `hdmi-active=` (`off`, `tv` or `both`: what the running compositor shows now), `hdmi-mode=` (the TV's mode while `hdmi-active` isn't `off`, as `1280x720@60`; else empty) and `hdmi-picture=` (as `hdmi-picture`); exit 0 |
 | `xylem-display weston-ini` | the compositor's start: writes its configuration at the chosen rate and prints the file's path | |
 
 - A board offers a choice when `rates` lists two or more rates.
@@ -458,20 +465,84 @@ temperature. Without the file, the image offers neither.
   number from 4000 to 10000 too (`bad-temperature`). A frontend **must**
   ignore keys it doesn't know.
 
+### A TV on the HDMI port
+
+| Choice | With a TV | Without one |
+| --- | --- | --- |
+| `tv` | the TV shows the frontend; the panel and its backlight are off | the panel, as ever |
+| `both` | the TV and the panel show the same | the panel, as ever |
+| `off` | the port isn't used, and the OS doesn't look for a TV | the panel, as ever |
+
+- An image offers this when `info` has `hdmi=`. A frontend shows no choice
+  where it's missing: an older image, or a board with no HDMI port.
+- `hdmi-active` says what the screens show; `hdmi-connected` only that
+  something is in the port. A TV the compositor can't use, or can't use yet,
+  is `hdmi-connected=1` with `hdmi-active=off`, and the panel stays on.
+  `hdmi-active` may follow a choice, a plug or a pull a moment later.
+- `/run/xylem/display/hdmi-active` has the same on one line, `off` or
+  `tv 1280x720@60`, for a frontend that watches for a TV. Each change replaces
+  the file. It's missing on a board with no HDMI port and until a compositor
+  has started, and means nothing while none runs.
+- A TV may come and go at any time, during sleep too. The choice holds over
+  sleep, compositor restarts and reboots. The boot and power-off screens are
+  the panel's; a TV comes on after the compositor's first frame.
+- **Clients never hear of a TV.** They get no `wl_output` for it, no
+  configure and no other size: they draw for the panel, and the TV shows that
+  picture in its middle, pixel for pixel, with black around it. The mode is
+  1280x720 at 60 Hz where the TV has it, else the TV's preferred one; a
+  frontend reads it from `hdmi-mode` and **must not** assume it.
+- **The TV sets the pace.** While `hdmi-active` is `tv`, frames follow the TV,
+  at the Hz in `hdmi-mode`; while it's `both`, the faster of the two. `rates`,
+  `rate` and `running` go on describing the panel. A frontend that tells a
+  program the display's rate **must** give it the TV's while `hdmi-active` is
+  `tv`.
+- **The OS turns the panel and its backlight off and on again.** A frontend
+  **must not** turn the backlight on while `hdmi-active` is `tv`, not after a
+  sleep either.
+- **Turning the screen off takes both.** A frontend that turns the panel's
+  backlight off **must** also run `hdmi-picture off`, and `hdmi-picture on` when
+  it turns it on again, whether or not a TV is in: a TV would go on showing the
+  picture, and one that comes later would light up. While the picture is off:
+  - programs go on as with it on, frames at the same pace;
+  - `hdmi-active` and `hdmi-mode` stay as they are, with the rules that go by
+    them, and `kmsgrab` may find no picture;
+  - a TV that comes stays dark. When one goes, as many do in standby, a panel
+    that was off for it stays off until `hdmi-picture on`, though `hdmi-active`
+    is `off` by then.
+
+  A frontend that starts **must** run `hdmi-picture on` when `info` says `off`:
+  the one before it ended in the dark.
+- Colour temperature stays the panel's own: a TV isn't corrected. One chosen
+  while the panel is off is on it when it comes back, and `temperature-applied`
+  names it at once.
+- After `rate HZ` the new compositor finds the TV again after its first frame.
+- A TV gets no sound yet.
+- `info` with `hdmi=` but without one of the other four keys is the OS's bug
+  (`missing-info-key`). So is one where a value isn't as in the table above, or
+  `hdmi-mode` is empty with a TV on or isn't without one (`bad-hdmi`).
+
 ## Reading the screen: `kmsgrab`
 
 `/usr/bin/kmsgrab` reads what the panel shows, whoever drew it, as stock
-LoongOS's tool of the same name does. Root only.
+LoongOS's tool of the same name does, or what a TV shows while the panel is
+off. Root only.
 
 | Command | Answers |
 | --- | --- |
-| `kmsgrab` | nothing on stdout; on stderr `Valid crtcs: N`, the first CRTC showing a picture, or `Valid crtcs:` when none does; exit 1 |
+| `kmsgrab` | nothing on stdout; on stderr `Valid crtcs: N`, the first CRTC showing a picture, one that feeds an HDMI port only when no other does, or `Valid crtcs:` when none does; exit 1 |
 | `kmsgrab --crtc N` | on stdout the CRTC's framebuffer as it is in memory: height rows of pitch bytes, each pixel B, G, R, X; on stderr a line `fb handle=H size=WxH(PITCH)`, possibly after other lines; exit 0 |
 
 `--crtc N` exits 1, with a message on stderr, when CRTC N shows nothing, its
 buffer isn't linear, or its format isn't XRGB8888 or ARGB8888. An exit 0
 with no `size=` line on stderr is the OS's bug (`no-size-line`); a frontend
 treats it as a failure.
+
+With [a TV](#a-tv-on-the-hdmi-port) and `hdmi-active=tv` the panel's CRTC shows
+nothing, so the CRTC to read changes when a TV comes or goes. A frontend
+**must** ask at each grab and **must not** keep the answer. A TV's picture is
+the TV's size and upright, also where the panel's lies on its side in memory:
+the frontend's own picture is in its middle, at the panel's size, with black
+around it.
 
 ## Programs the root holds
 
