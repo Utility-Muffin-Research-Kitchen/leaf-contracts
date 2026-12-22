@@ -364,6 +364,41 @@ def read_update_info(text: str) -> dict:
     return read_info(text, ("slot", "chain", "version", "build", "state"))
 
 
+# "Programs the root holds": the files of a root, each with its leading /
+PYTHON = "/usr/bin/python3"
+PYTHON_MODULES = ("_ssl", "_sqlite3")
+LOADER_32 = "/lib/ld-linux-armhf.so.3"
+LIB32 = (
+    "ld-linux-armhf.so.3", "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0",
+    "librt.so.1", "libresolv.so.2", "libutil.so.1",
+    "libstdc++.so.6", "libgcc_s.so.1",
+    "libEGL.so.1", "libGLESv1_CM.so.1", "libGLESv2.so.2", "libgbm.so.1",
+    "libSDL2-2.0.so.0",
+    "libasound.so.2", "libpulse.so.0",
+    "libfreetype.so.6", "libxkbcommon.so.0",
+)
+
+
+def read_root(paths: list[str]) -> dict:
+    have = set(paths)
+    if PYTHON not in have:
+        raise Rejected("missing-python")
+    dynload = {}
+    for p in have:
+        m = re.fullmatch(r"/usr/lib/(python3\.[0-9]+)/lib-dynload/(_?[a-z0-9_]+)\.[^/]*so", p)
+        if m:
+            dynload.setdefault(m.group(1), set()).add(m.group(2))
+    if not any(set(PYTHON_MODULES) <= mods for mods in dynload.values()):
+        raise Rejected("missing-python-module")
+    if not any(p.startswith("/etc/ssl/certs/") for p in have):
+        raise Rejected("missing-ca-certificates")
+    if LOADER_32 not in have:
+        raise Rejected("missing-32-bit-loader")
+    if any(f"/usr/lib32/{name}" not in have for name in LIB32):
+        raise Rejected("missing-32-bit-library")
+    return {"python": sorted(dynload)[-1], "lib32": len(LIB32)}
+
+
 # ---------------------------------------------------------------------------
 
 READERS = {
@@ -377,6 +412,7 @@ READERS = {
     "kmsgrab": read_kmsgrab,
     "update-manifest": read_manifest,
     "update-info": lambda c: read_update_info(c["text"]),
+    "image-root": lambda c: read_root(c["paths"]),
 }
 
 
@@ -395,7 +431,12 @@ def check_section(name: str, section: dict, page: str) -> None:
     declared = set(section.get("reasons", []))
     used: set[str] = set()
     names: set[str] = set()
+    by_name = {c["name"]: c for c in section["cases"]}
     for case in section["cases"]:
+        # A case may take an earlier case's paths, less `drop`, plus `add`
+        if "paths_from" in case:
+            base = by_name[case["paths_from"]]["paths"]
+            case = dict(case, paths=[p for p in base if p not in case.get("drop", [])] + case.get("add", []))
         cname = case["name"]
         if cname in names:
             fail(f"{name}/{cname}: duplicate fixture name")
