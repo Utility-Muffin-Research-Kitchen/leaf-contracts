@@ -399,7 +399,7 @@
       ]
     },
     "display-info": {
-      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates. `temperature_offered` is true when the image offers colour temperature; `temperature_applied` is null or 6500 when the running compositor corrected nothing, and null while no compositor runs. `hdmi_offered` is true when the image and the board offer a TV; `panel_on` is false while the TV is on alone, when a frontend leaves the panel's backlight off. `client_rate` is the rate a program's frames follow: the panel's, or a TV's.",
+      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates. `temperature_offered` is true when the image offers colour temperature; `temperature_applied` is null or 6500 when the running compositor corrected nothing, and null while no compositor runs. `hdmi_offered` is true when the image and the board offer a TV; `panel_on` is false while the TV is on alone, when a frontend leaves the panel's backlight off, and `picture_on` while the TV's picture is turned off. `client_rate` is the rate a program's frames follow: the panel's, or a TV's.",
       "reasons": [
         "missing-info-key",
         "bad-temperature",
@@ -499,7 +499,7 @@
         {
           "name": "hdmi-no-tv",
           "note": "The choice until one is made, with nothing in the port.",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\n",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\nhdmi-picture=on\n",
           "expect": {
             "hdmi_offered": true,
             "hdmi": "tv",
@@ -513,7 +513,7 @@
         {
           "name": "hdmi-tv-alone",
           "note": "The panel is set to 120 Hz and off: frames follow the TV's 60.",
-          "text": "rates=60 100 120\nrate=120\nrunning=120\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1280x720@60\n",
+          "text": "rates=60 100 120\nrate=120\nrunning=120\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1280x720@60\nhdmi-picture=on\n",
           "expect": {
             "rate": "120",
             "running": "120",
@@ -524,13 +524,14 @@
               60
             ],
             "panel_on": false,
-            "client_rate": 60
+            "client_rate": 60,
+            "picture_on": true
           }
         },
         {
           "name": "hdmi-both",
           "note": "The panel at 120 Hz beside a TV: frames follow the faster of the two.",
-          "text": "rates=60 100 120\nrate=120\nrunning=120\ntemperature=6500\ntemperature-applied=\nhdmi=both\nhdmi-connected=1\nhdmi-active=both\nhdmi-mode=1280x720@60\n",
+          "text": "rates=60 100 120\nrate=120\nrunning=120\ntemperature=6500\ntemperature-applied=\nhdmi=both\nhdmi-connected=1\nhdmi-active=both\nhdmi-mode=1280x720@60\nhdmi-picture=on\n",
           "expect": {
             "hdmi": "both",
             "hdmi_active": "both",
@@ -541,7 +542,7 @@
         {
           "name": "hdmi-off",
           "note": "The port isn't used: a TV in it isn't looked for.",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=off\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\n",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=off\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\nhdmi-picture=on\n",
           "expect": {
             "hdmi_offered": true,
             "hdmi": "off",
@@ -552,7 +553,7 @@
         {
           "name": "hdmi-tv-not-usable",
           "note": "Something is in the port that the compositor can't use, or not yet: the panel stays on.",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=off\nhdmi-mode=\n",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=off\nhdmi-mode=\nhdmi-picture=on\n",
           "expect": {
             "hdmi_connected": true,
             "hdmi_active": "off",
@@ -561,9 +562,35 @@
           }
         },
         {
+          "name": "hdmi-picture-off",
+          "note": "The frontend turned its screen off: the TV has no picture, and what goes by `hdmi-active` stays.",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1280x720@60\nhdmi-picture=off\n",
+          "expect": {
+            "hdmi_active": "tv",
+            "hdmi_mode": [
+              1280,
+              720,
+              60
+            ],
+            "panel_on": false,
+            "picture_on": false,
+            "client_rate": 60
+          }
+        },
+        {
+          "name": "hdmi-picture-off-tv-gone",
+          "note": "The TV went while its picture was off: a panel that was off for it stays off until `hdmi-picture on`.",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\nhdmi-picture=off\n",
+          "expect": {
+            "hdmi_connected": false,
+            "hdmi_active": "off",
+            "picture_on": false
+          }
+        },
+        {
           "name": "hdmi-choice-ahead",
           "note": "`both` just chosen: the screens follow a moment after.",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=both\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1280x720@60\n",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=both\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1280x720@60\nhdmi-picture=on\n",
           "expect": {
             "hdmi": "both",
             "hdmi_active": "tv",
@@ -573,7 +600,7 @@
         {
           "name": "hdmi-other-mode",
           "note": "A TV without 1280x720 at 60 Hz gets the mode it prefers.",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1920x1080@50\n",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1920x1080@50\nhdmi-picture=on\n",
           "expect": {
             "hdmi_mode": [
               1920,
@@ -586,22 +613,32 @@
         {
           "name": "hdmi-without-active",
           "reason": "missing-info-key",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-mode=1280x720@60\n"
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-mode=1280x720@60\nhdmi-picture=on\n"
         },
         {
           "name": "hdmi-unknown-choice",
           "reason": "bad-hdmi",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=mirror\nhdmi-connected=1\nhdmi-active=both\nhdmi-mode=1280x720@60\n"
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=mirror\nhdmi-connected=1\nhdmi-active=both\nhdmi-mode=1280x720@60\nhdmi-picture=on\n"
         },
         {
           "name": "hdmi-active-without-mode",
           "reason": "bad-hdmi",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=\n"
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=\nhdmi-picture=on\n"
         },
         {
           "name": "hdmi-mode-without-tv",
           "reason": "bad-hdmi",
-          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=1280x720@60\n"
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=1280x720@60\nhdmi-picture=on\n"
+        },
+        {
+          "name": "hdmi-without-picture",
+          "reason": "missing-info-key",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\n"
+        },
+        {
+          "name": "hdmi-unknown-picture",
+          "reason": "bad-hdmi",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\nhdmi-picture=dark\n"
         }
       ]
     },

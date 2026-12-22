@@ -438,7 +438,9 @@ offers none of them.
 | `xylem-display temperature K` | chooses K, a whole number from 4000 to 10000; 6500 is no correction. Kept on `/data`, and put on the panel by the running compositor at once, its clients untouched; a compositor started later applies it at its start | exit 0 once the panel shows it, or at once when no compositor runs; exit 1 with a message on stderr when K isn't a whole number in range, there's no `/data`, the choice can't be written, or a running compositor didn't apply it within 1 s |
 | `xylem-display hdmi` | | what a TV does, as chosen, one line: `off`, `tv` or `both`; `tv` until one is chosen; nothing on a board with no HDMI port; exit 0 |
 | `xylem-display hdmi off\|tv\|both` | chooses: kept on `/data`, and taken by the running compositor at once, its clients untouched; a compositor started later takes it at its start | exit 0 once the running compositor has taken it, or at once when none runs: the screens follow a moment after; exit 1 with a message on stderr when it's another word, the board has no HDMI port, there's no `/data`, the choice can't be written, or a running compositor didn't take it within 1 s |
-| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs), and on a board with an HDMI port, on an image that offers it, `hdmi=` (as `hdmi`), `hdmi-connected=` (`1` with a TV in the port, else `0`; always `0` while the choice is `off`), `hdmi-active=` (`off`, `tv` or `both`: what the running compositor shows now) and `hdmi-mode=` (the TV's mode while `hdmi-active` isn't `off`, as `1280x720@60`; else empty); exit 0 |
+| `xylem-display hdmi-picture` | | `on`, or `off` while the TV's picture is off, one line; nothing on a board with no HDMI port; exit 0 |
+| `xylem-display hdmi-picture on\|off` | turns the TV's picture off for now, and on again: with it off the TV gets no signal and the OS turns no screen on. Not a choice and not kept: a compositor starts with it on | exit 0 once the running compositor has taken it, or at once when none runs: the TV follows a moment after; exit 1 with a message on stderr when it's another word, the board has no HDMI port, or a running compositor didn't take it within 1 s |
+| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs), and on a board with an HDMI port, on an image that offers it, `hdmi=` (as `hdmi`), `hdmi-connected=` (`1` with a TV in the port, else `0`; always `0` while the choice is `off`), `hdmi-active=` (`off`, `tv` or `both`: what the running compositor shows now), `hdmi-mode=` (the TV's mode while `hdmi-active` isn't `off`, as `1280x720@60`; else empty) and `hdmi-picture=` (as `hdmi-picture`); exit 0 |
 | `xylem-display weston-ini` | the compositor's start: writes its configuration at the chosen rate and prints the file's path | |
 
 - A board offers a choice when `rates` lists two or more rates.
@@ -497,12 +499,25 @@ offers none of them.
 - **The OS turns the panel and its backlight off and on again.** A frontend
   **must not** turn the backlight on while `hdmi-active` is `tv`, not after a
   sleep either.
+- **Turning the screen off takes both.** A frontend that turns the panel's
+  backlight off **must** also run `hdmi-picture off`, and `hdmi-picture on` when
+  it turns it on again, whether or not a TV is in: a TV would go on showing the
+  picture, and one that comes later would light up. While the picture is off:
+  - programs go on as with it on, frames at the same pace;
+  - `hdmi-active` and `hdmi-mode` stay as they are, with the rules that go by
+    them, and `kmsgrab` may find no picture;
+  - a TV that comes stays dark. When one goes, as many do in standby, a panel
+    that was off for it stays off until `hdmi-picture on`, though `hdmi-active`
+    is `off` by then.
+
+  A frontend that starts **must** run `hdmi-picture on` when `info` says `off`:
+  the one before it ended in the dark.
 - Colour temperature stays the panel's own: a TV isn't corrected. One chosen
   while the panel is off is on it when it comes back, and `temperature-applied`
   names it at once.
 - After `rate HZ` the new compositor finds the TV again after its first frame.
 - A TV gets no sound yet.
-- `info` with `hdmi=` but without one of the other three keys is the OS's bug
+- `info` with `hdmi=` but without one of the other four keys is the OS's bug
   (`missing-info-key`). So is one where a value isn't as in the table above, or
   `hdmi-mode` is empty with a TV on or isn't without one (`bad-hdmi`).
 
