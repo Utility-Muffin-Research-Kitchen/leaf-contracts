@@ -166,9 +166,10 @@ HOSTNAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 BOARD_CABLES = ("60", "61", "62")
 
 
-def read_setup(text: str, own_cable: str) -> dict:
-    """`own_cable` is the board's XYLEM_CABLE."""
-    out: dict = {"hostname": None, "ssh": None, "cable": None, "skipped": []}
+def read_setup(text: str, own_cable: str, two_panels: bool = False) -> dict:
+    """`own_cable` is the board's XYLEM_CABLE, `two_panels` whether it has two
+    panels to use."""
+    out: dict = {"hostname": None, "ssh": None, "cable": None, "screens": None, "skipped": []}
     for line in text_lines(text):
         line = line.strip()
         if not line or line.startswith("#"):
@@ -199,7 +200,12 @@ def read_setup(text: str, own_cable: str) -> dict:
                 out["skipped"].append("reserved-cable")
             else:
                 out["skipped"].append("bad-cable")
-        # unknown keys are ignored
+        elif key == "screens" and two_panels:
+            if value in ("1", "2"):
+                out["screens"] = int(value)
+            else:
+                out["skipped"].append("bad-screens")
+        # unknown keys are ignored, and so is screens on a board with one panel
     return out
 
 
@@ -261,6 +267,12 @@ def read_temperature(value: str) -> int:
     return k
 
 
+def read_screen_count(value: str) -> int:
+    if value not in ("1", "2"):
+        raise Rejected("bad-screen-count")
+    return int(value)
+
+
 def read_display_info(text: str) -> dict:
     v = read_info(text, ("rates", "rate", "running"))
     rates = [int(r) for r in v["rates"].split()]
@@ -270,6 +282,7 @@ def read_display_info(text: str) -> dict:
         "running": v["running"],
         "choice_offered": len(rates) >= 2,
         "temperature_offered": "temperature" in v,
+        "screens_offered": "screens" in v,
     }
     # Colour temperature: both keys or neither. An image without the
     # feature has neither, and a frontend shows no choice.
@@ -279,6 +292,13 @@ def read_display_info(text: str) -> dict:
         got["temperature"] = read_temperature(v["temperature"])
         applied = v["temperature-applied"]
         got["temperature_applied"] = read_temperature(applied) if applied else None
+    # Two screens: both keys, or neither on a board with one panel to use
+    if "screens" in v:
+        if "screens-running" not in v:
+            raise Rejected("missing-info-key")
+        got["screens"] = read_screen_count(v["screens"])
+        running = v["screens-running"]
+        got["screens_running"] = read_screen_count(running) if running else None
     return got
 
 
@@ -404,7 +424,7 @@ def read_root(paths: list[str]) -> dict:
 READERS = {
     "board-file": lambda c: read_board(c["text"]),
     "os-release": lambda c: read_os_release(c["text"]),
-    "setup-file": lambda c: read_setup(c["text"], c["own_cable"]),
+    "setup-file": lambda c: read_setup(c["text"], c["own_cable"], c.get("two_panels", False)),
     "authorized-keys": lambda c: read_keys(c["text"]),
     "radio-status": lambda c: read_radio_status(c["text"]),
     "ssh-info": lambda c: read_ssh_info(c["text"]),
