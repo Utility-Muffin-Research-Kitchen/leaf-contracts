@@ -46,11 +46,11 @@ pull request groups:
 | `/etc/init.d/leaf` | [Starting the frontend](#starting-the-frontend) | the Leaf layer |
 | the frontend's environment | [The frontend's environment](#the-frontends-environment) | the Leaf layer |
 | the USB storage mark | [USB storage mode](#usb-storage-mode) | the base OS (the mark's variable with the Leaf layer) |
-| `xylem-setup.txt`, `authorized_keys` | [The setup file](#the-setup-file) | the base OS |
+| `xylem-setup.txt`, `authorized_keys` | [The setup file](#the-setup-file) | the base OS; `screens` with the RG DS Plus's two screens |
 | `/usr/sbin/xylem-ssh` | [SSH](#ssh-xylem-ssh) | the base OS |
 | `/usr/sbin/xylem-usb` | [ADB over the cable](#adb-over-the-cable-xylem-usb) | the base OS, after beta 1.1 |
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
-| `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS |
+| `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS; `screens` and `restart` with the RG DS Plus's two screens |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
 | `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
 | `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
@@ -186,8 +186,8 @@ no execute bit (the LEAF drive is exFAT). It calls `ENTRY stop` to stop the
 frontend and `ENTRY status` from its own `status`.
 
 Before each start the OS has its compositor running: Weston, with the kiosk
-shell, at the refresh rate [`xylem-display`](#the-panel-xylem-display)
-gives it. Its socket is `/run/xylem/xdg/wayland-1`, and the OS hands the
+shell, at the refresh rate and on the number of screens
+[`xylem-display`](#the-panel-xylem-display) gives it. Its socket is `/run/xylem/xdg/wayland-1`, and the OS hands the
 frontend its place in `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY`.
 
 The OS starts the frontend when all of these hold:
@@ -228,7 +228,7 @@ without `-f`), init runs `leaf shutdown` first, which stops the frontend with
 | `leaf off` | no frontend from now on, kept across restarts | exit 0 |
 | `leaf on` | undoes `off` and starts the frontend | exit 0 |
 | `leaf status` | | lines starting `leaf: `. While the session runs, a line `leaf: launcher up` once the ready file exists, then the entry's own `status` lines. |
-| `leaf weston-restart` | stops the compositor and starts it again at the chosen rate, while the frontend runs | exit 0 when it's back; exit 3 when no compositor of this script's runs (nothing to do); exit 1 when it isn't back within 10 s |
+| `leaf weston-restart` | stops the compositor and starts it again at the chosen rate and number of screens, while the frontend runs | exit 0 when it's back; exit 3 when no compositor of this script's runs (nothing to do); exit 1 when it isn't back within 10 s |
 | `leaf run` | init's entry: one start | |
 | `leaf shutdown` | init's first step at shutdown: the frontend, then the compositor | |
 
@@ -301,6 +301,7 @@ twice, the last usable line wins.
 | `hostname` | letters, digits and `-`, 1 to 63, not starting or ending with `-` | names the unit, from this start on |
 | `ssh` | `on`, `yes`, `1`, `off`, `no` or `0`, any case | turns SSH on or off (`xylem-ssh on` or `off`) |
 | `cable` | the board's own `XYLEM_CABLE`, or `63` to `99` | the cable network's number, at once: the computer sees the cable unplugged and plugged back in |
+| `screens` | `1` or `2` | on a board with two panels to use, how many of them the compositor uses, as [`xylem-display screens`](#two-screens) keeps it: from this start on as a rule, since the file is read before the compositor starts, and from the next one when the compositor was faster. On any other board the key is unknown, and ignored. |
 
 A line the OS can't use is skipped and logged, and the rest of the file is
 applied. The reasons, in the fixtures:
@@ -312,6 +313,7 @@ applied. The reasons, in the fixtures:
 | `bad-ssh` | `ssh` that is none of its values |
 | `bad-cable` | `cable` that is none of its values, and not 60, 61 or 62 |
 | `reserved-cable` | `cable=60`, `61` or `62` when it isn't the board's own `XYLEM_CABLE`: those are the numbers the boards start with (60 the RG DS Plus, 61 the Miniloong Pocket 1, 62 the RG DS) |
+| `bad-screens` | `screens` that is neither `1` nor `2`, on a board with two panels to use |
 
 ### `authorized_keys`
 
@@ -423,8 +425,9 @@ server runs. A connected audio device is a PulseAudio sink whose name starts
 
 ## The panel: `xylem-display`
 
-`/usr/sbin/xylem-display` sets the panel's refresh rate and its colour
-temperature. Without the file, the image offers neither.
+`/usr/sbin/xylem-display` sets the panel's refresh rate, its colour
+temperature and, on a board with two panels to use, how many of them the
+compositor uses. Without the file, the image offers none of them.
 
 | Command | Does | Answers |
 | --- | --- | --- |
@@ -433,8 +436,11 @@ temperature. Without the file, the image offers neither.
 | `xylem-display rate HZ` | chooses HZ: kept on `/data`, and the compositor restarted at it when `/etc/init.d/leaf` runs it (`leaf weston-restart`) | exit 0; exit 1 with a message on stderr when HZ isn't offered, there's no `/data`, the choice can't be written, or the compositor didn't come back at HZ |
 | `xylem-display temperature` | | the colour temperature chosen, in kelvin, one line: `6500` until one is; exit 0 |
 | `xylem-display temperature K` | chooses K, a whole number from 4000 to 10000; 6500 is no correction. Kept on `/data`, and put on the panel by the running compositor at once, its clients untouched; a compositor started later applies it at its start | exit 0 once the panel shows it, or at once when no compositor runs; exit 1 with a message on stderr when K isn't a whole number in range, there's no `/data`, the choice can't be written, or a running compositor didn't apply it within 1 s |
-| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs); exit 0 |
-| `xylem-display weston-ini` | the compositor's start: writes its configuration at the chosen rate and prints the file's path | |
+| `xylem-display screens` | | how many panels the compositor uses from its next start, one line: `1` until `2` is chosen, and always `1` on a board with one panel to use; exit 0 |
+| `xylem-display screens 1\|2` | chooses: kept on `/data`, and taken by the compositor at its next start. One that runs keeps the panels it started with. | exit 0 once it's kept; exit 1 with a message on stderr when it's anything but `1` or `2`, there's no `/data`, or the choice can't be written. On a board with one panel to use nothing is kept: `1` is exit 0, and `2` exit 1 with a message on stderr. |
+| `xylem-display restart` | the compositor stopped and started again, now, when `/etc/init.d/leaf` runs it (`leaf weston-restart`), so that a number of screens chosen takes effect without a reboot; on every board | exit 0 when it's back, and at once when there is none to restart (the next one takes the choice); exit 1 with a message on stderr when it isn't back within 10 s |
+| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs), and only on a board with two panels to use `screens=` (as `screens`) and `screens-running=` (`1` or `2`, the number the running compositor was started with; empty before one was); exit 0 |
+| `xylem-display weston-ini` | the compositor's start: writes its configuration at the chosen rate and number of screens and prints the file's path | |
 
 - A board offers a choice when `rates` lists two or more rates.
 - `/run/xylem/display-rate` holds one line, the rate the running compositor
@@ -457,6 +463,71 @@ temperature. Without the file, the image offers neither.
   whose `temperature=` or non-empty `temperature-applied=` isn't a whole
   number from 4000 to 10000 too (`bad-temperature`). A frontend **must**
   ignore keys it doesn't know.
+
+### Two screens
+
+The RG DS Plus has two panels to use, and its compositor runs on the top one
+alone until someone chooses both. The top panel is the one
+`XYLEM_TOP_CONNECTOR` names; the other is the second panel here.
+
+| `screens-running` | Top panel | Second panel |
+| --- | --- | --- |
+| `1` | every window | not used |
+| `2` | every window that isn't placed on the second | the frontend's own second window, and a window of a program made for two screens |
+
+- An image offers the choice when `info` has `screens=`. A frontend shows no
+  choice where it's missing: a board with one panel to use, or an older image,
+  which doesn't know `screens` or `restart` (exit 2).
+- The choice holds over compositor restarts, reboots and OS updates.
+- **`screens N` restarts nothing.** To switch at once, a frontend runs
+  `screens N` and, when that exits 0, `restart`. After `restart` its Wayland
+  clients have lost their compositor, as after `rate HZ`, and it starts them
+  again.
+- `/run/xylem/display-screens` holds one line, `1` or `2`: the same as
+  `screens-running`, for a frontend that asks often. It's missing on a board
+  with one panel to use and until a compositor has started; a frontend reads
+  that as `1`.
+- **Two screens that don't start go back to one.** When a compositor on two
+  panels ends by itself, with an error or a crash, within 30 s of its start, the
+  OS starts it again on one and sets the choice back to `1`. `restart` can exit
+  0 all the same. So a frontend **must** take the number of screens in use from
+  `screens-running` or the file, again each time its clients have lost the
+  compositor, and never from what it chose.
+
+With two screens running:
+
+- **Every window goes to the top panel**, whichever output it asks for, apart
+  from these two:
+  - A window with the app id `jawaka-second-screen` goes to the second panel.
+    It is the frontend's own, for what it shows beside its menus.
+  - A window of a program made for two screens goes to the output it asks to be
+    fullscreen on, and to the top panel when it asks for none. The board's
+    configuration lists these programs by the app id their windows carry:
+    `dsperate` and `drastic` so far.
+- **The frontend's second window only shows.** It never gets the focus: not
+  when it appears, not when it is touched, not when a window over it closes.
+  The window on the top panel keeps it. A later window on the second panel hides
+  the frontend's, which shows again when that one closes. The window **must**
+  carry its app id before its first picture.
+- **The touchscreen is the second panel's.** A touch goes to the window there,
+  if the window takes input where it was touched. With one screen running a
+  touch goes to no window.
+- **The second panel's backlight is the frontend's to drive**, as the top
+  one's is: the OS writes neither. A frontend that turns its screen off, or on
+  again, or sets its brightness does it for both, and keeps the second panel
+  dark while nothing shows there.
+- Colour temperature corrects the top panel only.
+- `kmsgrab` without `--crtc` may name either panel's CRTC. A frontend that
+  wants the top panel's picture passes the CRTC that `XYLEM_TOP_CONNECTOR` is
+  on.
+
+With one screen running, the app id `jawaka-second-screen` means nothing: the
+window would cover the frontend on the top panel and take its focus. A frontend
+**must not** open it then.
+
+`info` with `screens=` but without `screens-running=` is the OS's bug
+(`missing-info-key`). So is a `screens=`, or a `screens-running=` that isn't
+empty, that is neither `1` nor `2` (`bad-screen-count`).
 
 ## Reading the screen: `kmsgrab`
 

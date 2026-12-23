@@ -160,13 +160,14 @@
       ]
     },
     "setup-file": {
-      "$comment": "xylem-setup.txt at the top of the LEAF drive, on a board whose XYLEM_CABLE is `own_cable`. `skipped` lists the lines the OS skips, by reason, in order.",
+      "$comment": "xylem-setup.txt at the top of the LEAF drive, on a board whose XYLEM_CABLE is `own_cable`, with two panels to use when `two_panels` is true. `skipped` lists the lines the OS skips, by reason, in order.",
       "reasons": [
         "not-key-value",
         "bad-hostname",
         "bad-ssh",
         "bad-cable",
-        "reserved-cable"
+        "reserved-cable",
+        "bad-screens"
       ],
       "cases": [
         {
@@ -284,6 +285,41 @@
             ]
           },
           "note": "On a Miniloong Pocket 1 (61): the RG DS Plus's 60 and the RG DS's 62 are refused."
+        },
+        {
+          "name": "screens-on-rg-ds-plus",
+          "own_cable": "60",
+          "two_panels": true,
+          "text": "Screens = 2\r\n",
+          "expect": {
+            "screens": 2,
+            "skipped": []
+          }
+        },
+        {
+          "name": "screens-on-one-panel",
+          "own_cable": "61",
+          "note": "A board with one panel to use doesn't know the key: ignored like any other, whatever its value.",
+          "text": "screens=2\nscreens=both\nssh=on\n",
+          "expect": {
+            "ssh": "on",
+            "screens": null,
+            "skipped": []
+          }
+        },
+        {
+          "name": "screens-both",
+          "own_cable": "60",
+          "two_panels": true,
+          "note": "Only the numbers 1 and 2, written so. A later unusable line doesn't undo an earlier usable one.",
+          "text": "screens=1\nscreens=both\nscreens=02\n",
+          "expect": {
+            "screens": 1,
+            "skipped": [
+              "bad-screens",
+              "bad-screens"
+            ]
+          }
         }
       ]
     },
@@ -389,10 +425,11 @@
       ]
     },
     "display-info": {
-      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates. `temperature_offered` is true when the image offers colour temperature; `temperature_applied` is null or 6500 when the running compositor corrected nothing, and null while no compositor runs.",
+      "$comment": "stdout of `xylem-display info`. `choice_offered` is true when the board offers two or more rates. `temperature_offered` is true when the image offers colour temperature; `temperature_applied` is null or 6500 when the running compositor corrected nothing, and null while no compositor runs. `screens_offered` is true when the board has two panels to use and the image offers both; `screens_running` is null before a compositor was started.",
       "reasons": [
         "missing-info-key",
-        "bad-temperature"
+        "bad-temperature",
+        "bad-screen-count"
       ],
       "cases": [
         {
@@ -458,6 +495,67 @@
           "name": "temperature-without-applied",
           "reason": "missing-info-key",
           "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=5000\n"
+        },
+        {
+          "name": "screens-one-panel",
+          "note": "A Miniloong Pocket 1: one panel to use, so no screens keys and no choice.",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\n",
+          "expect": {
+            "screens_offered": false
+          }
+        },
+        {
+          "name": "screens-one",
+          "note": "An RG DS Plus until someone chooses: the top panel only. It offers no rates.",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=1\nscreens-running=1\n",
+          "expect": {
+            "choice_offered": false,
+            "screens_offered": true,
+            "screens": 1,
+            "screens_running": 1
+          }
+        },
+        {
+          "name": "screens-two",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=2\nscreens-running=2\n",
+          "expect": {
+            "screens": 2,
+            "screens_running": 2
+          }
+        },
+        {
+          "name": "screens-chosen-not-yet-running",
+          "note": "`screens 2` just run: the compositor keeps its one panel until `restart` or the next boot.",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=2\nscreens-running=1\n",
+          "expect": {
+            "screens": 2,
+            "screens_running": 1
+          }
+        },
+        {
+          "name": "screens-no-compositor-yet",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=2\nscreens-running=\n",
+          "expect": {
+            "screens_offered": true,
+            "screens": 2,
+            "screens_running": null
+          }
+        },
+        {
+          "name": "screens-without-running",
+          "reason": "missing-info-key",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=2\n"
+        },
+        {
+          "name": "screens-empty",
+          "note": "The choice always has a value: 1 until one is made.",
+          "reason": "bad-screen-count",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=\nscreens-running=1\n"
+        },
+        {
+          "name": "screens-running-three",
+          "reason": "bad-screen-count",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=2\nscreens-running=3\n"
         },
         {
           "name": "no-choice",
