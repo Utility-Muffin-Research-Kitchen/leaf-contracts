@@ -516,7 +516,21 @@ offers none of them.
   while the panel is off is on it when it comes back, and `temperature-applied`
   names it at once.
 - After `rate HZ` the new compositor finds the TV again after its first frame.
-- A TV gets no sound yet.
+- **The TV's sound is a sink of its own**, `leaf_hdmi`, on the OS's sound
+  server. It's there while `hdmi-active` isn't `off` and the TV says it can play
+  sound, and at no other time: a monitor without speakers gets none. The OS
+  makes it and takes it away, also after the sound server was started again.
+  - `/run/xylem/display/hdmi-audio` says so on one line, `leaf_hdmi` or `off`,
+    for a frontend that watches for it. Each change replaces the file. It
+    follows `hdmi-active` a moment later, at the first start a few seconds. A
+    missing file means `off`.
+  - The OS never routes to it: a frontend that wants the sound on the TV makes
+    it the default sink, and **must** make its own sink the default again when
+    the TV goes. Until then the sound server picks one.
+  - The sink plays stereo at 48 kHz and starts at full level, which is the TV's
+    own: a TV has its own volume. The OS doesn't keep the level over a reboot.
+  - While `hdmi-picture` is `off` the TV gets no signal, so no sound either,
+    though the sink stays and programs that play go on.
 - `info` with `hdmi=` but without one of the other four keys is the OS's bug
   (`missing-info-key`). So is one where a value isn't as in the table above, or
   `hdmi-mode` is empty with a TV on or isn't without one (`bad-hdmi`).
