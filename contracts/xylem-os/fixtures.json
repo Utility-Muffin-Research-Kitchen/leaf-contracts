@@ -355,7 +355,7 @@
       ]
     },
     "video-status": {
-      "$comment": "stdout of `xylem-video status`.",
+      "$comment": "stdout of `xylem-video status` and `xylem-video status encoder`.",
       "reasons": [
         "unknown-video-status"
       ],

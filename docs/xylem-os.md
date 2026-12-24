@@ -52,7 +52,7 @@ pull request groups:
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
 | `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
-| `/usr/sbin/xylem-video` | [Video decoding](#video-decoding-xylem-video) | the base OS, after beta 1.1 |
+| `/usr/sbin/xylem-video` | [Hardware video](#hardware-video-xylem-video) | the base OS, after beta 1.1 |
 | `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
 | `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
@@ -474,19 +474,25 @@ buffer isn't linear, or its format isn't XRGB8888 or ARGB8888. An exit 0
 with no `size=` line on stderr is the OS's bug (`no-size-line`); a frontend
 treats it as a failure.
 
-## Video decoding: `xylem-video`
+## Hardware video: `xylem-video`
 
-`/usr/sbin/xylem-video` loads the hardware video decoder drivers. Without the
-file, the image has no hardware video decoding.
+`/usr/sbin/xylem-video` loads the drivers of the hardware video decoders and of
+the H.264 encoder. Without the file, the image has neither.
 
 | Command | Does | Answers |
 | --- | --- | --- |
 | `xylem-video on` | loads both decoder drivers and waits for both decoders to appear; returns at once when already on | exit 0; exit 1 with a message on stderr naming what is missing if either isn't there within 2 s |
 | `xylem-video status` | | one line: `on` (both decoders are there) or `off`; exit 0 |
+| `xylem-video on encoder` | the same as `on`, for the encoder alone | exit 0; exit 1 with a message on stderr if it isn't there within 2 s |
+| `xylem-video status encoder` | | one line: `on` (the encoder is there) or `off`; exit 0 |
+
+An image can have the decoders and not the encoder: there both encoder commands
+exit 2 with the usage on stderr, as any command it doesn't know does.
 
 - The frontend loads no modules itself. A player runs `on` before it looks for
-  a decoder, each time it starts: the choice isn't kept, and nothing is loaded
-  at boot. The drivers stay loaded until the unit restarts.
+  a decoder, and a recorder runs `on encoder` before it looks for the encoder,
+  each time it starts: the choice isn't kept, and nothing is loaded at boot.
+  The drivers stay loaded until the unit restarts.
 - After `on` the decoders are V4L2 stateless decoders (the request API), each
   a `/dev/videoN` with a `/dev/mediaN`. The numbers aren't fixed. A player
   finds a decoder by its driver name (`VIDIOC_QUERYCAP`'s `driver`) and the
@@ -500,7 +506,11 @@ file, the image has no hardware video decoding.
 - A player **must** play without a decoder too (decode on the CPU): when the
   file is missing, when `on` exits 1, and for a stream the decoders refuse.
   After an exit 1 one of the two may still be usable.
-- A `status` answer other than `on` or `off` is the OS's bug
+- After `on encoder` the encoder is a V4L2 stateful encoder: one `/dev/videoN`
+  whose driver name is `rkvenc`. It takes NV12 frames and gives H.264.
+- A frontend that records **must** do without an encoder too: when the file is
+  missing, and when `on encoder` exits 1 or 2, it offers no recording.
+- An answer to either `status` other than `on` or `off` is the OS's bug
   (`unknown-video-status`); a frontend treats it as `off`.
 
 ## Programs the root holds
