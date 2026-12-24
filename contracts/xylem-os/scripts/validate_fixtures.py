@@ -3,7 +3,7 @@
 
 The readers are what a frontend does with the files and answers the OS gives
 it: the board file, os-release, the setup file, root's keys file, and the
-answers of xylem-radio, xylem-ssh, xylem-display, kmsgrab and
+answers of xylem-radio, xylem-video, xylem-ssh, xylem-display, kmsgrab and
 xylem-update info, and the update file's manifest. The normative
 text is docs/xylem-os.md; if it and a reader disagree, the page wins.
 
@@ -232,6 +232,13 @@ def read_radio_status(text: str) -> dict:
     return {"status": first}
 
 
+def read_video_status(text: str) -> dict:
+    first = text_lines(text)[0].strip()
+    if first not in ("on", "off"):
+        raise Rejected("unknown-video-status")
+    return {"status": first}
+
+
 def read_info(text: str, required: tuple[str, ...]) -> dict:
     values: dict[str, str] = {}
     for line in text_lines(text):
@@ -407,6 +414,7 @@ READERS = {
     "setup-file": lambda c: read_setup(c["text"], c["own_cable"]),
     "authorized-keys": lambda c: read_keys(c["text"]),
     "radio-status": lambda c: read_radio_status(c["text"]),
+    "video-status": lambda c: read_video_status(c["text"]),
     "ssh-info": lambda c: read_ssh_info(c["text"]),
     "display-info": lambda c: read_display_info(c["text"]),
     "kmsgrab": read_kmsgrab,
