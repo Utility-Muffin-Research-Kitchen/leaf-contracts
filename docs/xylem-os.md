@@ -50,9 +50,11 @@ pull request groups:
 | `/usr/sbin/xylem-ssh` | [SSH](#ssh-xylem-ssh) | the base OS |
 | `/usr/sbin/xylem-usb` | [ADB over the cable](#adb-over-the-cable-xylem-usb) | the base OS, after beta 1.1 |
 | `/usr/sbin/xylem-radio` | [Wi-Fi and Bluetooth](#wi-fi-and-bluetooth-xylem-radio) | the base OS |
-| `/usr/sbin/xylem-display` | [Refresh rate](#refresh-rate-xylem-display) | the base OS |
+| `/usr/sbin/xylem-display` | [The panel](#the-panel-xylem-display) | the base OS |
 | `/usr/bin/kmsgrab` | [Reading the screen](#reading-the-screen-kmsgrab) | the base OS |
 | `/usr/sbin/xylem-video` | [Video decoding](#video-decoding-xylem-video) | the base OS, after beta 1.1 |
+| `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
+| `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
@@ -185,7 +187,7 @@ no execute bit (the LEAF drive is exFAT). It calls `ENTRY stop` to stop the
 frontend and `ENTRY status` from its own `status`.
 
 Before each start the OS has its compositor running: Weston, with the kiosk
-shell, at the refresh rate [`xylem-display`](#refresh-rate-xylem-display)
+shell, at the refresh rate [`xylem-display`](#the-panel-xylem-display)
 gives it. Its socket is `/run/xylem/xdg/wayland-1`, and the OS hands the
 frontend its place in `XDG_RUNTIME_DIR` and `WAYLAND_DISPLAY`.
 
@@ -420,17 +422,19 @@ available, and the sound server's Bluetooth modules loaded when the sound
 server runs. A connected audio device is a PulseAudio sink whose name starts
 `bluez_sink.`. There is no BlueALSA.
 
-## Refresh rate: `xylem-display`
+## The panel: `xylem-display`
 
-`/usr/sbin/xylem-display` sets the panel's refresh rate. Without the file, the
-image offers no choice.
+`/usr/sbin/xylem-display` sets the panel's refresh rate and its colour
+temperature. Without the file, the image offers neither.
 
 | Command | Does | Answers |
 | --- | --- | --- |
 | `xylem-display rates` | | the rates offered in Hz, low to high, on one line (`60 100 120`); nothing on a board that offers no choice; exit 0 |
 | `xylem-display rate` | | the rate chosen, or the panel's own until one is; nothing on a board that offers no choice; exit 0 |
 | `xylem-display rate HZ` | chooses HZ: kept on `/data`, and the compositor restarted at it when `/etc/init.d/leaf` runs it (`leaf weston-restart`) | exit 0; exit 1 with a message on stderr when HZ isn't offered, there's no `/data`, the choice can't be written, or the compositor didn't come back at HZ |
-| `xylem-display info` | | three lines: `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was); exit 0 |
+| `xylem-display temperature` | | the colour temperature chosen, in kelvin, one line: `6500` until one is; exit 0 |
+| `xylem-display temperature K` | chooses K, a whole number from 4000 to 10000; 6500 is no correction. Kept on `/data`, and put on the panel by the running compositor at once, its clients untouched; a compositor started later applies it at its start | exit 0 once the panel shows it, or at once when no compositor runs; exit 1 with a message on stderr when K isn't a whole number in range, there's no `/data`, the choice can't be written, or a running compositor didn't apply it within 1 s |
+| `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs); exit 0 |
 | `xylem-display weston-ini` | the compositor's start: writes its configuration at the chosen rate and prints the file's path | |
 
 - A board offers a choice when `rates` lists two or more rates.
@@ -441,8 +445,19 @@ image offers no choice.
   the frontend starts them again.
 - A choice the board doesn't offer (from another board's card, or an older
   image) reads as the panel's own rate.
-- `info` without one of its three keys is the OS's bug
-  (`missing-info-key`). A frontend **must** ignore keys it doesn't know.
+- Colour temperature corrects only the panel the compositor draws the
+  frontend on (`XYLEM_TOP_CONNECTOR`), through the display's gamma table:
+  `kmsgrab` reads the picture before it, so screenshots stay uncorrected.
+  `temperature K` doesn't touch the compositor's clients. The choice holds
+  over sleep, compositor restarts and reboots.
+- An image offers colour temperature when `info` has `temperature=`. An
+  image from before it has neither temperature key; a frontend shows no
+  choice there.
+- `info` without `rates=`, `rate=` or `running=`, or with `temperature=` but
+  without `temperature-applied=`, is the OS's bug (`missing-info-key`); one
+  whose `temperature=` or non-empty `temperature-applied=` isn't a whole
+  number from 4000 to 10000 too (`bad-temperature`). A frontend **must**
+  ignore keys it doesn't know.
 
 ## Reading the screen: `kmsgrab`
 
@@ -487,6 +502,60 @@ file, the image has no hardware video decoding.
   After an exit 1 one of the two may still be usable.
 - A `status` answer other than `on` or `off` is the OS's bug
   (`unknown-video-status`); a frontend treats it as `off`.
+
+## Programs the root holds
+
+Every release image that starts the frontend has Python and can run 32-bit
+ARM programs, as below. A development image (`VERSION_ID` `dev`) and an image
+built without the frontend (xylem's `LEAF=0`) may have neither.
+
+A root without one of these is the OS's bug: no `/usr/bin/python3`
+(`missing-python`), no `ssl` or `sqlite3` module (`missing-python-module`),
+no CA certificates in `/etc/ssl/certs` (`missing-ca-certificates`), no
+`/lib/ld-linux-armhf.so.3` (`missing-32-bit-loader`), or one of the
+libraries below missing from `/usr/lib32` (`missing-32-bit-library`).
+
+### Python
+
+`/usr/bin/python3` is Python 3 with its standard library.
+
+- Which Python 3 it is isn't promised (3.14 on today's images). A program
+  that needs a newer one brings its own.
+- The standard library is all there apart from the modules that need a
+  library the OS leaves out: `curses`, `readline`, `tkinter`, `dbm.gnu` and
+  `dbm.ndbm`.
+- `sqlite3` works, and so does `ssl`: `ssl.create_default_context()` checks
+  certificates against the OS's own, in `/etc/ssl/certs`, so `urllib.request`
+  reaches HTTPS sites with nothing set up first.
+- There's no `pip`. A program keeps the packages it needs in its own folder
+  and puts that on `sys.path` or `PYTHONPATH`. It **must not** install into
+  the OS's Python.
+
+### 32-bit programs
+
+A 32-bit ARM program (armhf: hard-float, EABI) runs when it names
+`/lib/ld-linux-armhf.so.3` as its interpreter, as armhf toolchains do, or
+when it is started through that loader. The loader finds the libraries in
+`/usr/lib32` by itself: no `LD_LIBRARY_PATH` is needed.
+
+These are in `/usr/lib32`, by soname:
+
+| Library | Sonames |
+| --- | --- |
+| glibc | `ld-linux-armhf.so.3`, `libc.so.6`, `libm.so.6`, `libdl.so.2`, `libpthread.so.0`, `librt.so.1`, `libresolv.so.2`, `libutil.so.1` |
+| GCC's runtime | `libstdc++.so.6`, `libgcc_s.so.1` |
+| the GPU | `libEGL.so.1`, `libGLESv1_CM.so.1`, `libGLESv2.so.2`, `libgbm.so.1` |
+| SDL 2 | `libSDL2-2.0.so.0` |
+| sound | `libasound.so.2`, `libpulse.so.0` |
+| fonts and keyboard maps | `libfreetype.so.6`, `libxkbcommon.so.0` |
+
+- Each comes with the libraries it needs itself.
+- Only the soname is promised, not a version beyond it.
+- EGL, GLES and GBM are the Mali driver's. There's no 32-bit Mesa.
+- Anything else in `/usr/lib32` may change or go. A program **must not**
+  count on it, and brings the libraries the table doesn't name.
+- `libpulse` plays through the OS's sound server, whose socket is under
+  [Not described yet](#not-described-yet).
 
 ## The update file
 
