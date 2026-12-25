@@ -423,7 +423,8 @@ def main() -> None:
         "note": "selector/stamp lifecycle. `resolution` is what a reader does "
                 "per catalog load (structural validation only); `provenance` "
                 "is what jawakad alone does at startup and before a ROM scan "
-                "(full hashing); `publication` and `cleanup` cover the "
+                "(full hashing, but for remembered program hashes at "
+                "startup); `publication` and `cleanup` cover the "
                 "content-addressed publish protocol; `digest` locks the "
                 "canonical-bytes and tree-hash rules against hand-written "
                 "literals.",
