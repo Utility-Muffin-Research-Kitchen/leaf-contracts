@@ -525,17 +525,23 @@ offers none of them.
 - After `rate HZ` the new compositor finds the TV again after its first frame.
 - **The TV's sound is a sink of its own**, `leaf_hdmi`, on the OS's sound
   server. It's there while `hdmi-active` isn't `off` and the TV says it can play
-  sound, and at no other time: a monitor without speakers gets none. The OS
-  makes it and takes it away, also after the sound server was started again.
+  sound: a monitor without speakers gets none. The OS makes it and takes it
+  away, also after the sound server was started again. It waits for the sound
+  card and the sound server first.
   - `/run/xylem/display/hdmi-audio` says so on one line, `leaf_hdmi` or `off`,
     for a frontend that watches for it. Each change replaces the file. It
     follows `hdmi-active` a moment later, at the first start a few seconds. A
-    missing file means `off`.
-  - The OS never routes to it: a frontend that wants the sound on the TV makes
-    it the default sink, and **must** make its own sink the default again when
-    the TV goes. Until then the sound server picks one.
-  - The sink plays stereo at 48 kHz and starts at full level, which is the TV's
-    own: a TV has its own volume. The OS doesn't keep the level over a reboot.
+    missing file means `off`. While the sound server doesn't answer, the file
+    keeps what it said.
+  - The OS never chooses it: a frontend that wants the sound on the TV makes it
+    the default sink, and **must** make another sink the default when the TV
+    goes. Until then the sound server picks one, but it still remembers
+    `leaf_hdmi` by its name: when the TV comes back, the sound goes there by
+    itself, unless another sink was chosen in between.
+  - The sink plays stereo at 48 kHz. The first time after a boot it's at full
+    level, which is the TV's own: a TV has its own volume. A sink made again
+    later in the same boot has the level it had before. The OS doesn't keep the
+    level over a reboot.
   - While `hdmi-picture` is `off` the TV gets no signal, so no sound either,
     though the sink stays and programs that play go on.
 - `info` with `hdmi=` but without one of the other four keys is the OS's bug
@@ -969,9 +975,12 @@ the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
 ## Not described yet
 
 A frontend uses these today, and they aren't part of this skeleton yet: the
-sound server's socket and sink names (`leaf_speaker`, `leaf_headphones`),
-card repair, and the BusyBox `poweroff -f` and `reboot -f` the frontend turns
-the unit off with. Each is added here before xylem's release relies on it.
+sound server's socket; its sinks other than `leaf_hdmi`, which are the unit's
+own (`leaf_speaker` and `leaf_headphones` on the RG DS Plus, one sink without a
+`leaf_` name on the Miniloong Pocket 1), `leaf_usb` for USB sound and a
+Bluetooth headset's (`bluez_sink.`); card repair; and the BusyBox `poweroff -f`
+and `reboot -f` the frontend turns the unit off with. Each is added here before
+xylem's release relies on it.
 
 ## Change procedure
 
