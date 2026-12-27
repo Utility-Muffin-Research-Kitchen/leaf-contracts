@@ -639,6 +639,92 @@
           "name": "hdmi-unknown-picture",
           "reason": "bad-hdmi",
           "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=0\nhdmi-active=off\nhdmi-mode=\nhdmi-picture=dark\n"
+        },
+        {
+          "name": "hdmi-bad-connected",
+          "note": "`hdmi-connected` is `0` or `1`, not the kernel's own word.",
+          "reason": "bad-hdmi",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=connected\nhdmi-active=tv\nhdmi-mode=1280x720@60\nhdmi-picture=on\n"
+        },
+        {
+          "name": "hdmi-unknown-active",
+          "note": "`hdmi-active` is one of the choice's three words.",
+          "reason": "bad-hdmi",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=on\nhdmi-mode=1280x720@60\nhdmi-picture=on\n"
+        },
+        {
+          "name": "hdmi-mode-fraction",
+          "note": "The Hz in `hdmi-mode` are a whole number: 59.94 is told as 60.",
+          "reason": "bad-hdmi",
+          "text": "rates=60 100 120\nrate=60\nrunning=60\ntemperature=6500\ntemperature-applied=\nhdmi=tv\nhdmi-connected=1\nhdmi-active=tv\nhdmi-mode=1280x720@59.94\nhdmi-picture=on\n"
+        }
+      ]
+    },
+    "hdmi-active": {
+      "$comment": "The file `/run/xylem/display/hdmi-active`: one line, `hdmi-active`'s word, and with a TV on a space and `hdmi-mode`.",
+      "reasons": [
+        "bad-hdmi"
+      ],
+      "cases": [
+        {
+          "name": "active-off",
+          "note": "No TV, one that can't be used, or the port isn't used: the panel has the picture.",
+          "text": "off\n",
+          "expect": {
+            "hdmi_active": "off",
+            "hdmi_mode": null
+          }
+        },
+        {
+          "name": "active-tv",
+          "text": "tv 1280x720@60\n",
+          "expect": {
+            "hdmi_active": "tv",
+            "hdmi_mode": [
+              1280,
+              720,
+              60
+            ]
+          }
+        },
+        {
+          "name": "active-both-other-mode",
+          "note": "A TV without 1280x720 at 60 Hz, beside the panel.",
+          "text": "both 1920x1080@50\n",
+          "expect": {
+            "hdmi_active": "both",
+            "hdmi_mode": [
+              1920,
+              1080,
+              50
+            ]
+          }
+        },
+        {
+          "name": "active-unknown-word",
+          "reason": "bad-hdmi",
+          "text": "on 1280x720@60\n"
+        },
+        {
+          "name": "active-tv-without-mode",
+          "reason": "bad-hdmi",
+          "text": "tv\n"
+        },
+        {
+          "name": "active-off-with-mode",
+          "reason": "bad-hdmi",
+          "text": "off 1280x720@60\n"
+        },
+        {
+          "name": "active-mode-fraction",
+          "reason": "bad-hdmi",
+          "text": "tv 1280x720@59.94\n"
+        },
+        {
+          "name": "active-two-lines",
+          "note": "Each change replaces the file: it never grows.",
+          "reason": "bad-hdmi",
+          "text": "off\ntv 1280x720@60\n"
         }
       ]
     },
