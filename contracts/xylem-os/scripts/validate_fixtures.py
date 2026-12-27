@@ -4,7 +4,7 @@
 The readers are what a frontend does with the files and answers the OS gives
 it: the board file, os-release, the setup file, root's keys file, and the
 answers of xylem-radio, xylem-ssh, xylem-display, kmsgrab and
-xylem-update info, and the update file's manifest. The normative
+xylem-update info, the hdmi-active file, and the update file's manifest. The normative
 text is docs/xylem-os.md; if it and a reader disagree, the page wins.
 
 Each section of fixtures.json declares its rejection reasons. Every declared
@@ -265,6 +265,26 @@ HDMI_KEYS = ("hdmi-connected", "hdmi-active", "hdmi-mode", "hdmi-picture")
 HDMI_WORDS = ("off", "tv", "both")
 
 
+def read_hdmi_mode(active: str, mode: str) -> list[int] | None:
+    """What the screens show, and the TV's mode with it: whole numbers, and
+    none without a TV on."""
+    if active not in HDMI_WORDS:
+        raise Rejected("bad-hdmi")
+    m = re.fullmatch(r"([1-9][0-9]*)x([1-9][0-9]*)@([1-9][0-9]*)", mode)
+    if (active == "off" and mode) or (active != "off" and not m):
+        raise Rejected("bad-hdmi")
+    return [int(n) for n in m.groups()] if m else None
+
+
+def read_hdmi_active(text: str) -> dict:
+    """/run/xylem/display/hdmi-active: one line, a word and with a TV on its
+    mode."""
+    active, space, mode = text.removesuffix("\n").partition(" ")
+    if space and not mode:
+        raise Rejected("bad-hdmi")
+    return {"hdmi_active": active, "hdmi_mode": read_hdmi_mode(active, mode)}
+
+
 def read_hdmi(v: dict) -> dict:
     """The five hdmi keys. hdmi-active may trail the choice and the plug for
     a moment, so they aren't checked against each other; it and hdmi-mode
@@ -272,18 +292,15 @@ def read_hdmi(v: dict) -> dict:
     if any(key not in v for key in HDMI_KEYS):
         raise Rejected("missing-info-key")
     active, mode = v["hdmi-active"], v["hdmi-mode"]
-    if v["hdmi"] not in HDMI_WORDS or active not in HDMI_WORDS or v["hdmi-connected"] not in ("0", "1"):
+    if v["hdmi"] not in HDMI_WORDS or v["hdmi-connected"] not in ("0", "1"):
         raise Rejected("bad-hdmi")
     if v["hdmi-picture"] not in ("on", "off"):
-        raise Rejected("bad-hdmi")
-    m = re.fullmatch(r"([1-9][0-9]*)x([1-9][0-9]*)@([1-9][0-9]*)", mode)
-    if (active == "off" and mode) or (active != "off" and not m):
         raise Rejected("bad-hdmi")
     return {
         "hdmi": v["hdmi"],
         "hdmi_connected": v["hdmi-connected"] == "1",
         "hdmi_active": active,
-        "hdmi_mode": [int(n) for n in m.groups()] if m else None,
+        "hdmi_mode": read_hdmi_mode(active, mode),
         # A panel that was off for a TV stays off with the picture, also when
         # the TV has gone: "on" is only sure with the picture on
         "panel_on": active != "tv",
@@ -448,6 +465,7 @@ READERS = {
     "radio-status": lambda c: read_radio_status(c["text"]),
     "ssh-info": lambda c: read_ssh_info(c["text"]),
     "display-info": lambda c: read_display_info(c["text"]),
+    "hdmi-active": lambda c: read_hdmi_active(c["text"]),
     "kmsgrab": read_kmsgrab,
     "update-manifest": read_manifest,
     "update-info": lambda c: read_update_info(c["text"]),
