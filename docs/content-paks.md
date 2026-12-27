@@ -1077,8 +1077,9 @@ and publication validator.
 
 A package whose `platform` is `<board>-xylem` (for example `mlp1-xylem`) is
 for Leaf's own OS (xylem) on that board; `<board>` alone stays the package for
-stock firmware. This holds in both lanes. Clients select a package by exact
-platform, so a stock client never selects a `-xylem` package.
+stock firmware. This holds in both lanes. A stock client selects a package by
+exact platform, so it never selects a `-xylem` package. A xylem client takes its
+board's `-xylem` package, else the board's own.
 
 One id covers both builds: an entry may list `<board>` and `<board>-xylem`
 side by side. A xylem client then takes the `-xylem` package and passes over the
