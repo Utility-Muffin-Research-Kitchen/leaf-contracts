@@ -590,33 +590,41 @@ alone until someone chooses both. The top panel is the one
 With two screens running:
 
 - **Every window goes to the top panel**, whichever output it asks for, apart
-  from these two:
+  from these three, told apart by the app id the window carries:
   - A window with the app id `jawaka-second-screen` goes to the second panel.
     It is the frontend's own, for what it shows beside its menus.
-  - A window of a program made for two screens goes to the output it asks to be
-    fullscreen on, and to the top panel when it asks for none. The board's
-    configuration lists these programs by the app id their windows carry:
-    `dsperate` and `drastic` so far.
-- **The frontend's second window only shows.** It never gets the focus: not
-  when it appears, not when it is touched, not when a window over it closes.
-  The window on the top panel keeps it. A later window on the second panel hides
-  the frontend's, which shows again when that one closes. The window **must**
-  carry its app id before its first picture.
+  - A window with the app id `two-screens` goes to the output it asks to be
+    fullscreen on, and to the top panel when it asks for none. It is for a
+    program with a window on each panel. Any program may take the name; its
+    main window **must** ask for the top panel, or it can land on the second.
+    `dsperate` and `drastic`, from before there was a shared name, mean the
+    same.
+  - A window with the app id `two-screens-bottom` goes to the second panel. It
+    is for a companion: a program that stays there beside whatever is on the
+    top panel.
+- **The frontend's second window and a companion's never get the focus**: not
+  when they appear, not when they are touched, not when a window over them
+  closes. The window on the top panel keeps it, and with it the buttons. A
+  later window on the second panel hides them, and they show again when that one
+  closes. The window **must** carry its app id before its first picture.
 - **The touchscreen is the second panel's.** A touch goes to the window there,
   if the window takes input where it was touched. With one screen running a
   touch goes to no window.
 - **The second panel's backlight is the frontend's to drive**, as the top
   one's is: the OS writes neither. A frontend that turns its screen off, or on
   again, or sets its brightness does it for both, and keeps the second panel
-  dark while nothing shows there.
+  dark while nothing shows there. The OS doesn't tell it when a program opens a
+  window there, so how a program asks for the light is between the two of them
+  (Leaf: `second-screen-acquire` on its socket).
 - Colour temperature corrects the top panel only.
 - `kmsgrab` without `--crtc` may name either panel's CRTC. A frontend that
   wants the top panel's picture passes the CRTC that `XYLEM_TOP_CONNECTOR` is
   on.
 
-With one screen running, the app id `jawaka-second-screen` means nothing: the
-window would cover the frontend on the top panel and take its focus. A frontend
-**must not** open it then.
+With one screen running, none of these app ids means anything: a
+`jawaka-second-screen` or `two-screens-bottom` window would cover the frontend
+on the top panel and take its focus. A frontend or a companion **must not** open
+it then.
 
 `info` with `screens=` but without `screens-running=` is the OS's bug
 (`missing-info-key`). So is a `screens=`, or a `screens-running=` that isn't
