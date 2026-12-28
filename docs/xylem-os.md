@@ -582,9 +582,11 @@ alone until someone chooses both. The top panel is the one
   that as `1`.
 - **Two screens that don't start go back to one.** When a compositor on two
   panels ends by itself, with an error or a crash, within 30 s of its start, the
-  OS starts it again on one and sets the choice back to `1`. `restart` can exit
-  0 all the same. So a frontend **must** take the number of screens in use from
-  `screens-running` or the file, again each time its clients have lost the
+  OS starts it again on one and sets the choice back to `1`. When the choice
+  can't be written (`/data` full or read-only), that start is on one all the
+  same, `screens` stays `2`, and the next start tries two again. `restart` can
+  exit 0 in both cases. So a frontend **must** take the number of screens in use
+  from `screens-running` or the file, again each time its clients have lost the
   compositor, and never from what it chose.
 
 With two screens running:
