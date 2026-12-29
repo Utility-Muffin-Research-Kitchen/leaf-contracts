@@ -78,6 +78,11 @@ def validate_provenance(state: dict) -> dict:
     """Full provenance validation -- what the PRODUCER does at startup and
     before a ROM scan, and what nothing else ever does.
 
+    `on_disk` holds the hashes the check works with. Before a scan they all
+    come from reading the files. At startup a program's may be a
+    remembered one ("Remembered program hashes" in docs/content-paks.md);
+    the scan that follows then finds any mismatch the start missed.
+
     Returns {"action", "reason", "invalidate_selector_first"}. The
     invalidation ordering matters: `current` is unlinked and the catalog
     directory fsynced BEFORE recompiling, so every new reader falls back to

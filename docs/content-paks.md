@@ -847,6 +847,7 @@ provider replacements cannot serve older bytes.
 $UMRK_INTERNAL_DATA_PATH/catalog/          # = $SDCARD_PATH/.umrk/<platform>/catalog/
   current                                  one line: "gen-<digest>\n"  ← atomically replaced
   diagnostics.json                         OUTSIDE any generation
+  program-hashes.json                      optional; jawakad's own, see "Remembered program hashes"
   tmp-<random>/                            in-flight compile; never named by `current`
   gen-<digest>/
     systems.json      merged, schema 2, same `platform` as the base
@@ -954,7 +955,7 @@ UTF-8 byte order.
 
 | Level | Who | What | When |
 | --- | --- | --- | --- |
-| **Full provenance** | `jawakad` only | Rehash the release inputs **and every declared contributor file**; compare against `stamp.json` | At startup, and during the contributor-enumeration pass before a ROM scan |
+| **Full provenance** | `jawakad` only | Rehash the release inputs **and every declared contributor file**; compare against `stamp.json` | During the contributor-enumeration pass before a ROM scan. At startup too, where remembered program hashes are allowed (below) |
 | **Structural** | Jawaka catalog readers, CS | Parse a safe selector name; require that generation and its `stamp.json`; validate stamp schema, `platform`, and installed `release_id`; load the immutable output | Per catalog load |
 
 Readers **never** rehash contributor binaries on a request path. Rehashing
@@ -964,9 +965,33 @@ CS may cache the structural result keyed by the exact
 (`current` value, installed `release_id`) pair, and must revalidate when
 either changes.
 
-`mtime` + size may be recorded or used as a future optimization *hint*. It is
+`mtime` + size may be recorded or used as an optimization *hint*. It is
 **never** proof of equality: FAT timestamp granularity and same-sized
 replacement files can otherwise preserve a stale catalog.
+
+#### Remembered program hashes
+
+The launcher waits for the startup check, and hashing a 140 MB core takes
+almost three seconds on an MLP1. So **the startup check alone** may take a
+program's hash from the last time it was read, under these rules:
+
+- Only for a declared program: a core's `file_name` or `path`, or a
+  `frontend.path`. Its bytes name the generation and shape nothing inside it.
+  The release inputs, `provides`, art and `.info` files are always read.
+- Only while the program's size and `mtime` are what they were when it was
+  hashed. A program that is missing is still a missing file.
+- A check that reads every byte must follow in the same run of `jawakad`. The
+  library scan after each start is that check. It never uses a remembered
+  hash, and it corrects a wrong one. On a card that can't be written to, the
+  scan waits until it can.
+
+Until that scan, `current` can name a generation whose stamp has the old hash
+of a program that was replaced without a change in size or `mtime`. Its merged
+catalogs and `info/` are the same as the right generation's. The scan finds the
+mismatch and publishes the right one, as for any other changed file.
+
+`jawakad` keeps these hashes in `program-hashes.json`. Its format is not part
+of this contract: readers ignore it, and deleting it costs one slower start.
 
 ### Publication protocol
 
