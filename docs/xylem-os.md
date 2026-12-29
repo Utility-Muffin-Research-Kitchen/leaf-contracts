@@ -55,6 +55,7 @@ pull request groups:
 | `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
 | `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
 | `/usr/sbin/xylem-video` | [Hardware video](#hardware-video-xylem-video) | the base OS, from `0.3` on |
+| `leaf_usb`, a sink on the sound server | [USB sound](#usb-sound-leaf_usb) | the base OS, from `0.3` on |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
@@ -666,6 +667,42 @@ exit 2 with the usage on stderr, as any command it doesn't know does.
 - An answer to either `status` other than `on` or `off` is the OS's bug
   (`unknown-video-status`); a frontend treats it as `off`.
 
+## USB sound: `leaf_usb`
+
+USB-C headphones, or any other USB sound card that can play, get a sink of
+their own on the OS's sound server, `leaf_usb`, for as long as they're plugged
+in. The OS makes it and takes it away.
+
+The RG DS Plus takes them in the port marked OTG. On a board with no port for
+them the sink never comes. A frontend goes by the sink or the card, not by the
+board.
+
+- **One sink, for the card that came last.** A second card takes it over from
+  the first. When the card that has it goes, the sink goes, also with an earlier
+  card still in: a frontend **must not** count on that one getting it back. A
+  card with nothing to play on, such as a microphone or a webcam, doesn't get
+  the sink and doesn't take it from another.
+- **No file says that it's there**, as `hdmi-audio` does for a TV's. A frontend
+  asks the sound server for its sinks, or looks for the card: a line with
+  `: USB-Audio - ` in `/proc/asound/cards`, which starts with the card's number,
+  and that card's playback device in `/dev/snd` (`pcmC2D0p` for card 2). The
+  sink comes a moment after the card, so a frontend that goes by the card
+  **must** try again when `leaf_usb` isn't there yet.
+- **The OS never chooses it.** A frontend that wants the sound there makes it
+  the default sink, and **must** make another sink the default when it goes.
+  Until then the sound server picks one, but it still remembers `leaf_usb` by
+  its name: when a card comes, the sound goes there by itself, unless another
+  sink was chosen in between.
+- **The OS doesn't set its level.** The first time after a boot it can be at
+  full level, which is loud in headphones, so a frontend **must** set the level
+  before it makes the sink the default. A sink made again later in the same boot
+  has the level it had before, also for another card. The OS doesn't keep the
+  level over a reboot.
+- **When the OS starts the sound server again**, because it no longer answered,
+  it makes the sink again too, for the card that came last of those still in.
+  The default is one of the unit's own sinks then, so a frontend chooses
+  `leaf_usb` anew.
+
 ## The update file
 
 An update file replaces the OS: the root, the kernel, the device tree and the
@@ -1016,12 +1053,12 @@ the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
 ## Not described yet
 
 A frontend uses these today, and they aren't part of this skeleton yet: the
-sound server's socket; its sinks other than `leaf_hdmi`, which are the unit's
-own (`leaf_speaker` and `leaf_headphones` on the RG DS Plus, one sink without a
-`leaf_` name on the Miniloong Pocket 1), `leaf_usb` for USB sound and a
-Bluetooth headset's (`bluez_sink.`); card repair; and the BusyBox `poweroff -f`
-and `reboot -f` the frontend turns the unit off with. Each is added here before
-xylem's release relies on it.
+sound server's socket; its sinks other than `leaf_hdmi` and `leaf_usb`, which
+are the unit's own (`leaf_speaker` and `leaf_headphones` on the RG DS Plus, one
+sink without a `leaf_` name on the Miniloong Pocket 1) and a Bluetooth headset's
+(`bluez_sink.`); card repair; and the BusyBox `poweroff -f` and `reboot -f` the
+frontend turns the unit off with. Each is added here before xylem's release
+relies on it.
 
 ## Change procedure
 
