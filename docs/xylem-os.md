@@ -23,8 +23,8 @@ The machine-checkable half is
 checked by the reference readers in
 [`../contracts/xylem-os/scripts/validate_fixtures.py`](../contracts/xylem-os/scripts/validate_fixtures.py).
 It covers the files a frontend parses: the board file, `os-release`, the setup
-file, and the commands' answers. If the fixtures and this file disagree, **this
-file wins**.
+file, a card repair's result, and the commands' answers. If the fixtures and
+this file disagree, **this file wins**.
 
 The words **must**, **must not** and **may** are used in their usual
 specification sense. "The frontend" means anything Leaf runs, apps included.
@@ -45,7 +45,9 @@ pull request groups:
 | `/etc/os-release` | [os-release](#os-release) | the common layer; `OS_NAME` with the Leaf layer |
 | `/etc/init.d/leaf` | [Starting the frontend](#starting-the-frontend) | the Leaf layer |
 | the frontend's environment | [The frontend's environment](#the-frontends-environment) | the Leaf layer |
+| `busybox poweroff -f`, `busybox reboot -f` | [Turning the unit off](#turning-the-unit-off) | the base OS |
 | the USB storage mark | [USB storage mode](#usb-storage-mode) | the base OS (the mark's variable with the Leaf layer) |
+| `/usr/sbin/leaf-storage-repair`, `/data/leaf/storage-repair` | [Card repair](#card-repair-leaf-storage-repair) | the Leaf layer |
 | `xylem-setup.txt`, `authorized_keys` | [The setup file](#the-setup-file) | the base OS |
 | `/usr/sbin/xylem-ssh` | [SSH](#ssh-xylem-ssh) | the base OS |
 | `/usr/sbin/xylem-usb` | [ADB over the cable](#adb-over-the-cable-xylem-usb) | the base OS, after beta 1.1 |
@@ -55,6 +57,7 @@ pull request groups:
 | `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
 | `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
 | `/usr/sbin/xylem-video` | [Hardware video](#hardware-video-xylem-video) | the base OS, from `0.3` on |
+| `/run/pulse/native`, and the unit's own and a Bluetooth headset's sinks | [The sound server](#the-sound-server) | the base OS |
 | `leaf_usb`, a sink on the sound server | [USB sound](#usb-sound-leaf_usb) | the base OS, from `0.3` on |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
@@ -78,9 +81,9 @@ partition. The OS mounts them before it starts the frontend.
 
 | Mount point | What it is | Promised |
 | --- | --- | --- |
-| `/mnt/sdcard` | the games partition, labeled `LEAF`: the frontend, games, saves | exFAT, made by the OS on the first start; read-write. Mounted as FAT (`utf8`, `shortname=mixed`) when someone has reformatted it as FAT. **Read-only** while a card repair holds it. |
-| `/data` | the OS's own state (SSH keys, radio and display choices, the USB storage and install request marks) | ext4. The frontend writes there only at a path the OS hands it (`LEAF_XYLEM_USB_STORAGE_MARK`, `LEAF_XYLEM_INSTALL_REQUEST`). |
-| `/roms` | the card in the second slot, when there is one: its first partition, or the whole card when it has no partitions | exFAT, or FAT with UTF-8 names, or, in a partition, what the kernel finds. **Read-only** while a card repair holds it. |
+| `/mnt/sdcard` | the games partition, labeled `LEAF`: the frontend, games, saves | exFAT, made by the OS on the first start; read-write. Mounted as FAT (`utf8`, `shortname=mixed`) when someone has reformatted it as FAT. **Read-only** while a [card repair](#card-repair-leaf-storage-repair) holds it. |
+| `/data` | the OS's own state (SSH keys, radio and display choices, the USB storage and install request marks) | ext4. The frontend writes there only at a path the OS hands it (`LEAF_XYLEM_USB_STORAGE_MARK`, `LEAF_XYLEM_INSTALL_REQUEST`) and in `/data/leaf`: its log in `logs` while it can't write to `/mnt/sdcard`, and what [Card repair](#card-repair-leaf-storage-repair) says. |
+| `/roms` | the card in the second slot, when there is one: its first partition, or the whole card when it has no partitions | exFAT, or FAT with UTF-8 names, or, in a partition, what the kernel finds. **Read-only** while a [card repair](#card-repair-leaf-storage-repair) holds it. |
 
 - The frontend is never started without `/mnt/sdcard` mounted. It can be
   started without `/data` (a card with no data partition): then
@@ -219,9 +222,9 @@ When the frontend's launcher is up, the frontend creates the file named in
 `LEAF_XYLEM_READY_FILE`. The OS then marks the boot as finished.
 
 The frontend turns the unit off or restarts it itself, once its own work is
-done. When something else turns it off through init (`poweroff` or `reboot`
-without `-f`), init runs `leaf shutdown` first, which stops the frontend with
-`ENTRY stop`.
+done (see [Turning the unit off](#turning-the-unit-off)). When something else
+turns it off through init (`poweroff` or `reboot` without `-f`), init runs
+`leaf shutdown` first, which stops the frontend with `ENTRY stop`.
 
 ### Commands
 
@@ -261,6 +264,31 @@ images (see [Older names](#older-names)).
 The rest of the environment is init's. Everything else the frontend needs (its
 paths, its other display variables) it sets itself.
 
+## Turning the unit off
+
+The frontend turns the unit off, or restarts it, with BusyBox:
+
+| Command | Does | Answers |
+| --- | --- | --- |
+| `busybox poweroff -f` | the kernel turns the unit off | nothing: it doesn't return, unless the kernel refused |
+| `busybox reboot -f` | the kernel restarts the unit | the same |
+
+- **`-f` goes past init**, so none of init's shutdown steps run: the
+  frontend, the compositor, the radios and the sound server aren't stopped,
+  and no card is unmounted. BusyBox writes out what the kernel still holds, no
+  more.
+- **The frontend closes the cards first.** It **must** stop everything it
+  started, and then unmount `/mnt/sdcard`, `/roms` and `/data` or mount them
+  read-only again. It **may** stop the compositor and the sound server for
+  that: the OS doesn't start them again while the entry's `start` runs.
+- A card left writable is left dirty. The OS checks a dirty LEAF drive at the
+  next start, before it's mounted, and never the second slot's card.
+- What waits for the next boot is done after either command: the
+  [USB storage mark](#usb-storage-mode), an [install
+  request](#requesting-a-zip), a [card repair](#card-repair-leaf-storage-repair).
+- Without `-f` both go through init, which does all of this itself, the
+  frontend's `stop` first.
+
 ## USB storage mode
 
 For one boot the unit is a drive on a computer, over the cable: LEAF as the
@@ -285,6 +313,106 @@ The mark:
   that is a normal one whatever happens.
 - With `LEAF_XYLEM_USB_STORAGE_MARK` unset, the frontend offers no way into
   USB storage mode.
+
+## Card repair: `leaf-storage-repair`
+
+`/usr/sbin/leaf-storage-repair` checks or repairs a card's file system, exFAT
+or FAT. It does so at the next start, before any card is mounted. Without the
+file, the frontend offers no repair.
+
+A card is known by its file system's ID, never by its mount point or device:
+exFAT's volume serial number or FAT's volume ID, written as `6B3D-6EED`, in
+capitals. `leaf-storage-repair uuid DEVICE` prints it, with a space and `exfat`
+or `vfat` after it.
+
+### Asking for it
+
+```text
+leaf-storage-repair request --uuid ID --source SOURCE --fs-type TYPE
+    --device DEVICE --mode MODE [--allow-battery]
+```
+
+| Argument | Value |
+| --- | --- |
+| `SOURCE` | `launcher_sd` for the LEAF drive, `secondary_sd` for the second slot's card |
+| `TYPE` | `exfat`, `vfat` or `msdos` |
+| `DEVICE` | the device the card is mounted from, such as `/dev/mmcblk1p4` |
+| `MODE` | `check`, which never writes to the card, or `repair` |
+| `--allow-battery` | with `repair` only: no charger needed from 30% battery on |
+
+It exits 0 with the request's ID on stdout. The frontend then restarts the unit.
+Else it exits 1 with one of these on stderr, and there's no new request:
+
+| Answer | Why |
+| --- | --- |
+| `power-required` | a repair needs the charger, or `--allow-battery` and at least 30% |
+| `busy` | a request is waiting already, or the tool is at work |
+| `not-found` | no card with this ID at `DEVICE` |
+| `ambiguous` | two cards have this ID |
+| `unknown-identity` | not an ID |
+| `write-protected` | the card can't be written to |
+| `unsupported-filesystem` | neither exFAT nor FAT |
+| `tool-missing` | the image has no checker for this file system |
+| `internal-storage-unavailable` | `/data` isn't mounted, can't be written to, or has less than 16 MiB free |
+| `invalid source`, `invalid mode`, `invalid argument` | the frontend's mistake |
+
+A frontend treats any other answer as a refusal too. There's one request at a
+time, and no way to take it back.
+
+### What happens at the next start
+
+- The OS runs the request before it mounts a card or starts the frontend. That
+  can take up to 10 minutes. On a boot into [USB storage
+  mode](#usb-storage-mode) it doesn't, and the request waits.
+- **From the request on, the card is held**: `/data/leaf/storage-repair/holds/ID`
+  is there. A check or repair that ends well takes the hold away, and the card
+  is mounted as ever. After any other end the hold stays.
+- **A held card is mounted read-only**, so a frontend **must** start and run
+  with a `/mnt/sdcard` it can't write to, and say why. It **must not** make a
+  held card writable, nor mount one that way itself (see
+  [Storage](#storage)). The hold is the file: a frontend goes by its name and
+  needs nothing in it.
+- The OS checks a held card again at each start, for up to 2 minutes, and takes
+  the hold away when the card is sound, for instance after a computer repaired
+  it. It never repairs one by itself, but for a held LEAF drive that doesn't
+  even mount read-only: without it there's no frontend to ask.
+- When that repair fails too, the frontend isn't started. The OS says so on the
+  screen and turns the unit off after 10 minutes.
+- A repair that lost its power isn't started again. It ends as `interrupted`,
+  and the card is checked.
+
+### The result
+
+`/data/leaf/storage-repair/last-results/ID` holds the ID of the card's newest
+request on one line. That one's result is in `results/REQUEST.summary` beside
+it, one `key=value` a line:
+
+| Key | Value |
+| --- | --- |
+| `request_id`, `uuid` | the request and the card |
+| `mode` | `check` or `repair` |
+| `origin` | `automatic-check` for the OS's check of a held card, else `user-request` |
+| `trigger` | why the OS asked by itself: `unmountable` for a LEAF drive that didn't mount. Else empty. |
+| `outcome` | see below |
+| `mount_state` | `unmounted`: the tool is done before the card is mounted |
+| `reported_changes` | how many files the repair says it changed |
+| `changes_complete` | `true`, or `false` when it may have changed more than it says |
+
+- A frontend ignores keys it doesn't know, and takes a value with anything but
+  letters, digits and `.`, `_`, `:`, `/`, `-` in it as empty.
+- A summary without an `outcome`, or whose `request_id` or `uuid` isn't the one
+  the frontend looked for, is the OS's bug (`bad-repair-result`). A frontend
+  treats it as no result.
+- `clean` and `repaired` are the outcomes that end the hold. The others are
+  `verify-failed` (a check found errors, or a repair left some), `failed`,
+  `timed-out`, `interrupted`, `not-found`, `ambiguous`, `busy`, `unsupported`
+  and `power-required`. A frontend treats an outcome it doesn't know as
+  `failed`.
+- A frontend that has shown a result creates `acks/REQUEST` beside `results`,
+  and shows it once. The OS doesn't read it.
+- The `.log` and `.json` beside a summary are for people, not an interface.
+
+The tool's other commands are the OS's.
 
 ## The setup file
 
@@ -424,7 +552,8 @@ and drops it when it disconnects.
 controller powered and named after the device's model, `bluetoothctl`
 available, and the sound server's Bluetooth modules loaded when the sound
 server runs. A connected audio device is a PulseAudio sink whose name starts
-`bluez_sink.`. There is no BlueALSA.
+`bluez_sink.` (see [A Bluetooth headset's sink](#a-bluetooth-headsets-sink)).
+There is no BlueALSA.
 
 ## The panel: `xylem-display`
 
@@ -625,8 +754,7 @@ These are in `/usr/lib32`, by soname:
 - EGL, GLES and GBM are the Mali driver's. There's no 32-bit Mesa.
 - Anything else in `/usr/lib32` may change or go. A program **must not**
   count on it, and brings the libraries the table doesn't name.
-- `libpulse` plays through the OS's sound server, whose socket is under
-  [Not described yet](#not-described-yet).
+- `libpulse` plays through the OS's [sound server](#the-sound-server).
 
 ## Hardware video: `xylem-video`
 
@@ -666,6 +794,70 @@ exit 2 with the usage on stderr, as any command it doesn't know does.
   missing, and when `on encoder` exits 1 or 2, it offers no recording.
 - An answer to either `status` other than `on` or `off` is the OS's bug
   (`unknown-video-status`); a frontend treats it as `off`.
+
+## The sound server
+
+One PulseAudio plays the sound of every program on the unit. The OS starts it
+at boot, in the background, and the frontend starts none itself.
+
+- **Its socket is `/run/pulse/native`.** Any program on the unit may connect,
+  without a cookie. `libpulse` and `pactl` find it by themselves
+  (`/etc/pulse/client.conf`), and ALSA's `default` device plays through it
+  (`/etc/asound.conf`). ALSA's `hw:` devices go past it, to a card the server
+  may be holding.
+- **It can be there later than the frontend.** The socket comes once the unit's
+  own sinks are there, so a frontend **must** try again until then.
+- **The OS may start it again** while the frontend runs: `xylem-radio bluetooth
+  on` does, when the server hasn't answered for 3 s. Programs lose their
+  connection. The new server has the unit's own sinks, and the OS makes
+  [a TV's](#a-tv-on-the-hdmi-port) and [a USB card's](#usb-sound-leaf_usb)
+  again. How much it remembers of the old one's levels and default sink differs
+  by board and sink, so a frontend **must** choose its sink and set its level
+  again. It tells by the socket, which is a new file with a new time.
+- **A server that's stuck doesn't answer at all.** A frontend that waits for an
+  answer (`pactl` does, for 30 s) sets a limit of its own.
+- The OS keeps neither a level nor a chosen sink over a reboot.
+
+### The unit's own sinks
+
+| Board | Sink | Plays on |
+| --- | --- | --- |
+| RG DS Plus | `leaf_speaker` | the speakers |
+| RG DS Plus | `leaf_headphones` | the headphone jack |
+| Miniloong Pocket 1 | one, whose name isn't fixed | the headphone jack, and the speaker while its switch is on |
+
+- On the Miniloong Pocket 1 it's the sink that is none of the others: not
+  `leaf_usb`, not `leaf_hdmi`, not `auto_null`, and with a name that doesn't
+  start `bluez_sink.`.
+- `auto_null` is PulseAudio's stand-in while it has no sink, and plays nothing.
+- At boot the sound goes to the speaker, at a low level. The frontend sets its
+  own.
+- **The OS doesn't follow the headphone jack.** The frontend watches it, on the
+  input device below (`SW_HEADPHONE_INSERT`) or by the ALSA card's control
+  `Headphones Jack`, and sends the sound where it belongs:
+
+  | Board | ALSA card | Input device | When headphones go in |
+  | --- | --- | --- | --- |
+  | RG DS Plus | `rk817hp` | `rk817_hp Headphones` | make `leaf_headphones` the default sink, and `leaf_speaker` when they come out |
+  | Miniloong Pocket 1 | `rk817ext` | `rk817_ext Headphones` | turn the card's control `Internal Speakers Switch` off, and on when they come out |
+
+- The Miniloong Pocket 1's `Playback Mux` **must** stay at `HP`, which the OS
+  sets when it starts the server: its speaker hangs on that output too.
+
+### A Bluetooth headset's sink
+
+A connected headset gets a sink whose name starts `bluez_sink.`. The rest of the
+name is the headset's. It's there for as long as the headset is connected.
+
+- No file says that it's there: a frontend asks the sound server for its sinks,
+  or listens to it (`pactl subscribe`).
+- **The OS never chooses it, but the server may.** With no sink chosen yet, the
+  sound can go to a headset that comes. One that was chosen before gets it back
+  by its name. So a frontend **must** choose the default sink itself, both when
+  a headset comes and when it goes.
+- The OS doesn't set its level. The first time after a boot it can be at full
+  level, so a frontend **must** set the level before it makes the sink the
+  default.
 
 ## USB sound: `leaf_usb`
 
@@ -1078,13 +1270,11 @@ the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
 
 ## Not described yet
 
-A frontend uses these today, and they aren't part of this skeleton yet: the
-sound server's socket; its sinks other than `leaf_hdmi` and `leaf_usb`, which
-are the unit's own (`leaf_speaker` and `leaf_headphones` on the RG DS Plus, one
-sink without a `leaf_` name on the Miniloong Pocket 1) and a Bluetooth headset's
-(`bluez_sink.`); card repair; and the BusyBox `poweroff -f` and `reboot -f` the
-frontend turns the unit off with. Each is added here before xylem's release
-relies on it.
+A frontend also opens hardware through the kernel, and that isn't part of this
+skeleton yet: the input devices of the buttons, the stick, the lid and the touch
+screen, the backlight, the light ring, the rumble motor, the battery, the clock's
+alarm and sleep itself. Their names are those of the board's kernel and device
+tree. Leaf keeps a table of them for each board.
 
 ## Change procedure
 

@@ -330,6 +330,139 @@
         }
       ]
     },
+    "repair-result": {
+      "$comment": "A card repair's `results/REQUEST.summary`, read for the card `uuid` and the request that `last-results/UUID` names. `passed` is true for the outcomes that end the hold; `outcome` is what the frontend goes by, `failed` for one it doesn't know.",
+      "reasons": [
+        "bad-repair-result"
+      ],
+      "cases": [
+        {
+          "name": "check-clean",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\norigin=user-request\ntrigger=\noutcome=clean\nrepair_exit_code=none\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\n",
+          "expect": {
+            "outcome": "clean",
+            "passed": true,
+            "mode": "check",
+            "origin": "user-request",
+            "trigger": "",
+            "mount_state": "unmounted",
+            "reported_changes": 0,
+            "changes_complete": true
+          }
+        },
+        {
+          "name": "repair-changed-files",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=repair\norigin=user-request\ntrigger=\noutcome=repaired\nrepair_exit_code=1\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=false\nreported_changes=3\n",
+          "expect": {
+            "outcome": "repaired",
+            "passed": true,
+            "mode": "repair",
+            "reported_changes": 3,
+            "changes_complete": false
+          }
+        },
+        {
+          "name": "check-found-errors",
+          "note": "A FAT card that a check found damaged: it stays held.",
+          "uuid": "EED1-E630",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=EED1-E630\ndevice=/dev/mmcblk2p1\nfs_type=vfat\nmode=check\norigin=user-request\ntrigger=\noutcome=verify-failed\nrepair_exit_code=none\nverify_exit_code=1\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\n",
+          "expect": {
+            "outcome": "verify-failed",
+            "passed": false
+          }
+        },
+        {
+          "name": "automatic-check",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\norigin=automatic-check\ntrigger=\noutcome=timed-out\nrepair_exit_code=none\nverify_exit_code=124\nmount_state=unmounted\nchanges_complete=false\nreported_changes=0\n",
+          "expect": {
+            "outcome": "timed-out",
+            "passed": false,
+            "origin": "automatic-check"
+          }
+        },
+        {
+          "name": "unmountable-leaf-drive",
+          "note": "The OS asked for this one itself, since the held LEAF drive did not mount.",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=repair\norigin=user-request\ntrigger=unmountable\noutcome=repaired\nrepair_exit_code=1\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=false\nreported_changes=0\n",
+          "expect": {
+            "outcome": "repaired",
+            "passed": true,
+            "origin": "user-request",
+            "trigger": "unmountable"
+          }
+        },
+        {
+          "name": "no-origin-and-new-key",
+          "note": "A missing origin is a request, and a key the frontend does not know is ignored.",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\ntrigger=\noutcome=clean\nrepair_exit_code=none\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\nchecked_by=fsck\n",
+          "expect": {
+            "outcome": "clean",
+            "passed": true,
+            "origin": "user-request"
+          }
+        },
+        {
+          "name": "unknown-outcome",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\norigin=user-request\ntrigger=\noutcome=half-done\nrepair_exit_code=none\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\n",
+          "expect": {
+            "outcome": "failed",
+            "passed": false
+          }
+        },
+        {
+          "name": "odd-value-is-empty",
+          "note": "A value with any other character in it reads as empty.",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\norigin=user-request\ntrigger=$(reboot)\noutcome=clean\nrepair_exit_code=none\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\n",
+          "expect": {
+            "outcome": "clean",
+            "trigger": ""
+          }
+        },
+        {
+          "name": "another-card",
+          "uuid": "EED1-E630",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\norigin=user-request\ntrigger=\noutcome=clean\nrepair_exit_code=none\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\n",
+          "reason": "bad-repair-result"
+        },
+        {
+          "name": "another-request",
+          "uuid": "6B3D-6EED",
+          "request": "r20261228101500-0c4be1d7",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\norigin=user-request\ntrigger=\noutcome=clean\nrepair_exit_code=none\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\n",
+          "reason": "bad-repair-result"
+        },
+        {
+          "name": "no-outcome",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\ndevice=/dev/mmcblk1p4\nfs_type=exfat\nmode=check\norigin=user-request\ntrigger=\nrepair_exit_code=none\nverify_exit_code=0\nmount_state=unmounted\nchanges_complete=true\nreported_changes=0\n",
+          "reason": "bad-repair-result"
+        },
+        {
+          "name": "cut-short",
+          "uuid": "6B3D-6EED",
+          "request": "r20261229220637-ae5d2e91",
+          "text": "request_id=r20261229220637-ae5d2e91\nuuid=6B3D-6EED\n",
+          "reason": "bad-repair-result"
+        }
+      ]
+    },
     "radio-status": {
       "$comment": "stdout of `xylem-radio wifi status` or `xylem-radio bluetooth status`.",
       "reasons": [

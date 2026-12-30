@@ -2,8 +2,8 @@
 """Check every XYLEM-OS-1 fixture against the reference readers below.
 
 The readers are what a frontend does with the files and answers the OS gives
-it: the board file, os-release, the setup file, root's keys file, and the
-answers of xylem-radio, xylem-video, xylem-ssh, xylem-display, kmsgrab and
+it: the board file, os-release, the setup file, root's keys file, a card
+repair's result, and the answers of xylem-radio, xylem-video, xylem-ssh, xylem-display, kmsgrab and
 xylem-update info, the hdmi-active file, and the update file's manifest. The normative
 text is docs/xylem-os.md; if it and a reader disagree, the page wins.
 
@@ -219,6 +219,41 @@ def read_keys(text: str) -> dict:
     if "PRIVATE KEY" in text:
         raise Rejected("private-key")
     raise Rejected("no-public-key")
+
+
+# ---------------------------------------------------------------------------
+# A card repair's result (results/REQUEST.summary)
+
+REPAIR_VALUE = re.compile(r"[A-Za-z0-9._:/-]+")
+REPAIR_PASSED = ("clean", "repaired")
+REPAIR_OUTCOMES = REPAIR_PASSED + (
+    "verify-failed", "failed", "timed-out", "interrupted", "not-found", "ambiguous", "busy",
+    "unsupported", "power-required",
+)
+
+
+def read_repair_result(text: str, uuid: str, request: str) -> dict:
+    values: dict[str, str] = {}
+    for line in text_lines(text):
+        key, sep, value = line.partition("=")
+        if sep and key not in values:
+            values[key] = value if REPAIR_VALUE.fullmatch(value) else ""
+    outcome = values.get("outcome", "")
+    if values.get("uuid") != uuid or values.get("request_id") != request or not outcome:
+        raise Rejected("bad-repair-result")
+    if outcome not in REPAIR_OUTCOMES:
+        outcome = "failed"
+    changes = values.get("reported_changes", "")
+    return {
+        "outcome": outcome,
+        "passed": outcome in REPAIR_PASSED,
+        "mode": values.get("mode", ""),
+        "origin": values.get("origin") or "user-request",
+        "trigger": values.get("trigger", ""),
+        "mount_state": values.get("mount_state", ""),
+        "reported_changes": int(changes) if changes.isdigit() else 0,
+        "changes_complete": values.get("changes_complete") == "true",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -469,6 +504,7 @@ READERS = {
     "os-release": lambda c: read_os_release(c["text"]),
     "setup-file": lambda c: read_setup(c["text"], c["own_cable"]),
     "authorized-keys": lambda c: read_keys(c["text"]),
+    "repair-result": lambda c: read_repair_result(c["text"], c["uuid"], c["request"]),
     "radio-status": lambda c: read_radio_status(c["text"]),
     "video-status": lambda c: read_video_status(c["text"]),
     "ssh-info": lambda c: read_ssh_info(c["text"]),
