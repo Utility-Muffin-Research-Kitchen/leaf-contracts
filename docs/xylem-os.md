@@ -55,6 +55,7 @@ pull request groups:
 | `/usr/bin/python3` | [Python](#python) | the PortMaster floor, which every release image with the Leaf layer has |
 | `/lib/ld-linux-armhf.so.3`, `/usr/lib32` | [32-bit programs](#32-bit-programs) | the 32-bit root, which every release image with the Leaf layer has |
 | `/usr/sbin/xylem-video` | [Hardware video](#hardware-video-xylem-video) | the base OS, from `0.3` on |
+| `leaf_usb`, a sink on the sound server | [USB sound](#usb-sound-leaf_usb) | the base OS, from `0.3` on |
 | `xylem-update.json`, on a GitHub release | [The release manifest](#the-release-manifest) | the updater, after beta 1.1 |
 | the update file, `/usr/sbin/xylem-update` | [The update file](#the-update-file) | the updater; beta 1.1 already applies format 1 |
 | the Leaf zip, `/usr/sbin/leaf-install` | [Installing a Leaf zip](#installing-a-leaf-zip) | the Leaf layer; `min_xylem_version` and install requests after beta 1.1 |
@@ -367,7 +368,7 @@ switch. It is off until someone turns it on.
 
 | Command | Does | Answers |
 | --- | --- | --- |
-| `xylem-usb adb on` | ADB on now and at every start | exit 0 once ADB is in the USB device; exit 1 with a message on stderr, and ADB stays off (no `/data`, USB storage mode, it didn't start) |
+| `xylem-usb adb on` | ADB on now and at every start | exit 0 once ADB is in the USB device; exit 1 with a message on stderr, and ADB stays off (no `/data`, USB storage mode, [headphones in the port](#a-port-shared-with-a-computer), it didn't start) |
 | `xylem-usb adb off` | ADB off now and from the next start | exit 0; exit 1 with a message on stderr |
 | `xylem-usb adb status` | | `on` or `off`, the choice; exit 0 |
 | `xylem-usb adb boot` | the OS's own: ADB, if it's on | |
@@ -665,6 +666,68 @@ exit 2 with the usage on stderr, as any command it doesn't know does.
   missing, and when `on encoder` exits 1 or 2, it offers no recording.
 - An answer to either `status` other than `on` or `off` is the OS's bug
   (`unknown-video-status`); a frontend treats it as `off`.
+
+## USB sound: `leaf_usb`
+
+USB-C headphones, or any other USB sound card that can play, get a sink of
+their own on the OS's sound server, `leaf_usb`, for as long as they're plugged
+in. The OS makes it and takes it away.
+
+The RG DS Plus takes them in the port marked OTG, the Miniloong Pocket 1 in its
+top USB-C port, which is also [a computer's](#a-port-shared-with-a-computer). On
+a board with no port for them the sink never comes. A frontend goes by the sink
+or the card, not by the board.
+
+- **One sink, for the card that came last.** A second card takes it over from
+  the first. When the card that has it goes, the sink goes, also with an earlier
+  card still in: a frontend **must not** count on that one getting it back. A
+  card with nothing to play on, such as a microphone or a webcam, doesn't get
+  the sink and doesn't take it from another.
+- **No file says that it's there**, as `hdmi-audio` does for a TV's. A frontend
+  asks the sound server for its sinks, or looks for the card: a line with
+  `: USB-Audio - ` in `/proc/asound/cards`, which starts with the card's number,
+  and that card's playback device in `/dev/snd` (`pcmC2D0p` for card 2). The
+  sink comes a moment after the card, so a frontend that goes by the card
+  **must** try again when `leaf_usb` isn't there yet.
+- **The OS never chooses it.** A frontend that wants the sound there makes it
+  the default sink, and **must** make another sink the default when it goes.
+  Until then the sound server picks one, but it still remembers `leaf_usb` by
+  its name: when a card comes, the sound goes there by itself, unless another
+  sink was chosen in between.
+- **The OS doesn't set its level.** The first time after a boot it can be at
+  full level, which is loud in headphones, so a frontend **must** set the level
+  before it makes the sink the default. A sink made again later in the same boot
+  has the level it had before, also for another card. The OS doesn't keep the
+  level over a reboot.
+- **When the OS starts the sound server again**, because it no longer answered,
+  it makes the sink again too, for the card that came last of those still in.
+  The default is one of the unit's own sinks then, so a frontend chooses
+  `leaf_usb` anew.
+
+### A port shared with a computer
+
+The Miniloong Pocket 1's top port takes a computer's cable or headphones, one at
+a time. The OS tells which it is and switches the port itself; the frontend does
+nothing for it.
+
+- **With headphones in, the computer's side is gone:** no cable network and no
+  ADB. Both come back with the next cable to a computer, as they were chosen.
+  Until then ADB can't be turned on: `xylem-usb adb on` exits 1. `off` can exit
+  1 there and still have turned it off, so a frontend goes by `status` after an
+  exit 1.
+- **Power from outside makes it a computer's port.** With an adapter or a hub
+  that passes a charger's power on to the unit, no sink comes. Pulling the
+  charger isn't always enough: the adapter has to come out of the unit and go in
+  again.
+- **The port gives no power while the unit sleeps.** The card and its sink go,
+  and come back after the wake if the headphones are still in, up to about 4
+  seconds later with those tried. The frontend chooses the sink anew, as after
+  any plug. Until then the sound is on the unit's own sink, and with it on the
+  speaker, unless the frontend keeps that quiet. Leaf does, for 5 seconds at
+  most.
+- **Not before the first frame.** Headphones that were in at the start get their
+  sink after it, so it can come when the frontend already runs. In
+  [USB storage mode](#usb-storage-mode) the port is a computer's only.
 
 ## The update file
 
@@ -1016,12 +1079,12 @@ the USB storage mark and `/usr/bin/kmsgrab` have the same names on beta 1.
 ## Not described yet
 
 A frontend uses these today, and they aren't part of this skeleton yet: the
-sound server's socket; its sinks other than `leaf_hdmi`, which are the unit's
-own (`leaf_speaker` and `leaf_headphones` on the RG DS Plus, one sink without a
-`leaf_` name on the Miniloong Pocket 1), `leaf_usb` for USB sound and a
-Bluetooth headset's (`bluez_sink.`); card repair; and the BusyBox `poweroff -f`
-and `reboot -f` the frontend turns the unit off with. Each is added here before
-xylem's release relies on it.
+sound server's socket; its sinks other than `leaf_hdmi` and `leaf_usb`, which
+are the unit's own (`leaf_speaker` and `leaf_headphones` on the RG DS Plus, one
+sink without a `leaf_` name on the Miniloong Pocket 1) and a Bluetooth headset's
+(`bluez_sink.`); card repair; and the BusyBox `poweroff -f` and `reboot -f` the
+frontend turns the unit off with. Each is added here before xylem's release
+relies on it.
 
 ## Change procedure
 
