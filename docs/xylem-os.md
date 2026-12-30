@@ -368,7 +368,7 @@ switch. It is off until someone turns it on.
 
 | Command | Does | Answers |
 | --- | --- | --- |
-| `xylem-usb adb on` | ADB on now and at every start | exit 0 once ADB is in the USB device; exit 1 with a message on stderr, and ADB stays off (no `/data`, USB storage mode, it didn't start) |
+| `xylem-usb adb on` | ADB on now and at every start | exit 0 once ADB is in the USB device; exit 1 with a message on stderr, and ADB stays off (no `/data`, USB storage mode, [headphones in the port](#a-port-shared-with-a-computer), it didn't start) |
 | `xylem-usb adb off` | ADB off now and from the next start | exit 0; exit 1 with a message on stderr |
 | `xylem-usb adb status` | | `on` or `off`, the choice; exit 0 |
 | `xylem-usb adb boot` | the OS's own: ADB, if it's on | |
@@ -673,9 +673,10 @@ USB-C headphones, or any other USB sound card that can play, get a sink of
 their own on the OS's sound server, `leaf_usb`, for as long as they're plugged
 in. The OS makes it and takes it away.
 
-The RG DS Plus takes them in the port marked OTG. On a board with no port for
-them the sink never comes. A frontend goes by the sink or the card, not by the
-board.
+The RG DS Plus takes them in the port marked OTG, the Miniloong Pocket 1 in its
+top USB-C port, which is also [a computer's](#a-port-shared-with-a-computer). On
+a board with no port for them the sink never comes. A frontend goes by the sink
+or the card, not by the board.
 
 - **One sink, for the card that came last.** A second card takes it over from
   the first. When the card that has it goes, the sink goes, also with an earlier
@@ -702,6 +703,31 @@ board.
   it makes the sink again too, for the card that came last of those still in.
   The default is one of the unit's own sinks then, so a frontend chooses
   `leaf_usb` anew.
+
+### A port shared with a computer
+
+The Miniloong Pocket 1's top port takes a computer's cable or headphones, one at
+a time. The OS tells which it is and switches the port itself; the frontend does
+nothing for it.
+
+- **With headphones in, the computer's side is gone:** no cable network and no
+  ADB. Both come back with the next cable to a computer, as they were chosen.
+  Until then ADB can't be turned on: `xylem-usb adb on` exits 1. `off` can exit
+  1 there and still have turned it off, so a frontend goes by `status` after an
+  exit 1.
+- **Power from outside makes it a computer's port.** With an adapter or a hub
+  that passes a charger's power on to the unit, no sink comes. Pulling the
+  charger isn't always enough: the adapter has to come out of the unit and go in
+  again.
+- **The port gives no power while the unit sleeps.** The card and its sink go,
+  and come back after the wake if the headphones are still in, up to about 4
+  seconds later with those tried. The frontend chooses the sink anew, as after
+  any plug. Until then the sound is on the unit's own sink, and with it on the
+  speaker, unless the frontend keeps that quiet. Leaf does, for 5 seconds at
+  most.
+- **Not before the first frame.** Headphones that were in at the start get their
+  sink after it, so it can come when the frontend already runs. In
+  [USB storage mode](#usb-storage-mode) the port is a computer's only.
 
 ## The update file
 
