@@ -356,8 +356,8 @@ def read_display_info(text: str) -> dict:
         tv = got["hdmi_mode"][2]
         got["client_rate"] = max(tv, got["client_rate"] or tv) if got["panel_on"] else tv
     # Two screens: both keys, or neither on a board with one panel to use
-    if "screens" in v:
-        if "screens-running" not in v:
+    if "screens" in v or "screens-running" in v:
+        if "screens" not in v or "screens-running" not in v:
             raise Rejected("missing-info-key")
         got["screens"] = read_screen_count(v["screens"])
         running = v["screens-running"]
