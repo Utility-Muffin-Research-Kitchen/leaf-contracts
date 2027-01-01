@@ -445,7 +445,7 @@ none of them.
 | `xylem-display hdmi off\|tv\|both` | chooses: kept on `/data`, and taken by the running compositor at once, its clients untouched; a compositor started later takes it at its start | exit 0 once the running compositor has taken it, or at once when none runs: the screens follow a moment after; exit 1 with a message on stderr when it's another word, the board has no HDMI port, there's no `/data`, the choice can't be written, or a running compositor didn't take it within 1 s: that last one keeps the choice all the same |
 | `xylem-display hdmi-picture` | | `on`, or `off` while the TV's picture is off, one line; nothing on a board with no HDMI port; exit 0 |
 | `xylem-display hdmi-picture on\|off` | turns the TV's picture off for now, and on again: with it off the TV gets no signal and the OS turns no screen on. Not a choice and not kept: a compositor starts with it on | exit 0 once the running compositor has taken it, or at once when none runs: the TV follows a moment after; exit 1 with a message on stderr when it's another word, the board has no HDMI port, or a running compositor didn't take it within 1 s |
-| `xylem-display screens` | | how many panels the compositor uses from its next start, one line: `1` until `2` is chosen, and always `1` on a board with one panel to use; exit 0 |
+| `xylem-display screens` | | how many panels the compositor uses from its next start, one line: `2` until `1` is chosen, and always `1` on a board with one panel to use; exit 0 |
 | `xylem-display screens 1\|2` | chooses: kept on `/data`, and taken by the compositor at its next start. One that runs keeps the panels it started with. | exit 0 once it's kept; exit 1 with a message on stderr when it's anything but `1` or `2`, there's no `/data`, or the choice can't be written. On a board with one panel to use nothing is kept: `1` is exit 0, and `2` exit 1 with a message on stderr. |
 | `xylem-display restart` | the compositor stopped and started again, now, when `/etc/init.d/leaf` runs it (`leaf weston-restart`), so that a number of screens chosen takes effect without a reboot; on every board | exit 0 when it's back, and at once when there is none to restart (the next one takes the choice); exit 1 with a message on stderr when it isn't back within 10 s |
 | `xylem-display info` | | `rates=` (as `rates`), `rate=` (as `rate`), `running=` (the rate the running compositor was started at; empty before one was), and on an image that offers colour temperature `temperature=` (as `temperature`) and `temperature-applied=` (what the running compositor's panel shows: empty or `6500` when it has corrected nothing, and empty while no compositor runs), and on a board with an HDMI port, on an image that offers it, `hdmi=` (as `hdmi`), `hdmi-connected=` (`1` with a TV in the port, else `0`; always `0` while the choice is `off`, and from boot until the first compositor's first frame), `hdmi-active=` (`off`, `tv` or `both`: what the running compositor shows now), `hdmi-mode=` (the TV's mode while `hdmi-active` isn't `off`, as `1280x720@60`, whole numbers; else empty) and `hdmi-picture=` (as `hdmi-picture`), and only on a board with two panels to use `screens=` (as `screens`) and `screens-running=` (`1` or `2`, the number the running compositor was started with; empty before one was); exit 0 |
@@ -559,8 +559,8 @@ none of them.
 
 ### Two screens
 
-The RG DS Plus has two panels to use, and its compositor runs on the top one
-alone until someone chooses both. The top panel is the one
+The RG DS Plus has two panels to use, and its compositor runs on both unless
+one is chosen: then it runs on the top one alone. The top panel is the one
 `XYLEM_TOP_CONNECTOR` names; the other is the second panel here.
 
 | `screens-running` | Top panel | Second panel |
@@ -582,9 +582,11 @@ alone until someone chooses both. The top panel is the one
   that as `1`.
 - **Two screens that don't start go back to one.** When a compositor on two
   panels ends by itself, with an error or a crash, within 30 s of its start, the
-  OS starts it again on one and sets the choice back to `1`. `restart` can exit
-  0 all the same. So a frontend **must** take the number of screens in use from
-  `screens-running` or the file, again each time its clients have lost the
+  OS starts it again on one and keeps `1` as the choice. When the choice
+  can't be written (`/data` full or read-only), that start is on one all the
+  same, `screens` stays `2`, and the next start tries two again. `restart` can
+  exit 0 in both cases. So a frontend **must** take the number of screens in use
+  from `screens-running` or the file, again each time its clients have lost the
   compositor, and never from what it chose.
 
 With two screens running:
