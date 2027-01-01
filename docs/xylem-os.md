@@ -599,7 +599,9 @@ With two screens running:
   - A window with the app id `two-screens` goes to the output it asks to be
     fullscreen on, and to the top panel when it asks for none. It is for a
     program with a window on each panel. Any program may take the name; its
-    main window **must** ask for the top panel, or it can land on the second.
+    main window **must** ask for the top panel by name. A toolkit may ask for
+    an output on its own (SDL 2 asks for the first one it knows), and that can
+    be the second panel.
     `dsperate` and `drastic`, from before there was a shared name, mean the
     same.
   - A window with the app id `two-screens-bottom` goes to the second panel. It
@@ -609,7 +611,9 @@ With two screens running:
   when they appear, not when they are touched, not when a window over them
   closes. The window on the top panel keeps it, and with it the buttons. A
   later window on the second panel hides them, and they show again when that one
-  closes. The window **must** carry its app id before its first picture.
+  closes.
+- **A window must carry its app id before its first picture**, whichever of
+  these it is: that is when the OS decides where it goes.
 - **The touchscreen is the second panel's.** A touch goes to the window there,
   if the window takes input where it was touched. With one screen running a
   touch goes to no window.
