@@ -545,7 +545,7 @@
         },
         {
           "name": "screens-one",
-          "note": "An RG DS Plus until someone chooses: the top panel only. It offers no rates.",
+          "note": "An RG DS Plus with one screen chosen: the top panel only. It offers no rates.",
           "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=1\nscreens-running=1\n",
           "expect": {
             "choice_offered": false,
@@ -556,6 +556,7 @@
         },
         {
           "name": "screens-two",
+          "note": "An RG DS Plus until someone chooses: both panels.",
           "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=2\nscreens-running=2\n",
           "expect": {
             "screens": 2,
@@ -587,7 +588,7 @@
         },
         {
           "name": "screens-empty",
-          "note": "The choice always has a value: 1 until one is made.",
+          "note": "The choice always has a value: 2 until one is made.",
           "reason": "bad-screen-count",
           "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=\nscreens-running=1\n"
         },
