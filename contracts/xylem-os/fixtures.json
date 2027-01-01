@@ -587,6 +587,11 @@
           "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens=2\n"
         },
         {
+          "name": "screens-running-alone",
+          "reason": "missing-info-key",
+          "text": "rates=\nrate=\nrunning=\ntemperature=6500\ntemperature-applied=\nscreens-running=2\n"
+        },
+        {
           "name": "screens-empty",
           "note": "The choice always has a value: 2 until one is made.",
           "reason": "bad-screen-count",

@@ -582,10 +582,11 @@ one is chosen: then it runs on the top one alone. The top panel is the one
   that as `1`.
 - **Two screens that don't start go back to one.** When a compositor on two
   panels ends by itself, with an error or a crash, within 30 s of its start, the
-  OS starts it again on one and keeps `1` as the choice. When the choice
-  can't be written (`/data` full or read-only), that start is on one all the
-  same, `screens` stays `2`, and the next start tries two again. `restart` can
-  exit 0 in both cases. So a frontend **must** take the number of screens in use
+  OS starts it again on one and, once that one is up, keeps `1` as the choice.
+  When that one doesn't come up either, `screens` stays `2`: two weren't the
+  cause. When the choice can't be written (`/data` full or read-only), the
+  start is on one all the same, `screens` stays `2`, and the next start tries
+  two again. `restart` can exit 0 in all of these cases. So a frontend **must** take the number of screens in use
   from `screens-running` or the file, again each time its clients have lost the
   compositor, and never from what it chose.
 
@@ -628,8 +629,8 @@ With one screen running, none of these app ids means anything: a
 on the top panel and take its focus. A frontend or a companion **must not** open
 it then.
 
-`info` with `screens=` but without `screens-running=` is the OS's bug
-(`missing-info-key`). So is a `screens=`, or a `screens-running=` that isn't
+`info` with one of `screens=` and `screens-running=` but not the other is the
+OS's bug (`missing-info-key`). So is a `screens=`, or a `screens-running=` that isn't
 empty, that is neither `1` nor `2` (`bad-screen-count`).
 
 ## Reading the screen: `kmsgrab`
